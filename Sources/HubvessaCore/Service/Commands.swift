@@ -1,0 +1,95 @@
+// hubvessactl: how Strategist reads and answers from a shell on HubMachine.
+import Foundation
+
+public enum ShellCommands {
+    public static let help = """
+        hubvessactl keeps Hubvessa's messages on this Mac. It speaks as Strategist unless --as owner is given.
+
+          init                              prepare the store and say where it is
+          status                            counts, unread, store location, helper version and notices
+          inbox [--json]                    messages not read yet; looking does not mark them
+          show [THREAD] [--limit N] [--json] a conversation, oldest first (THREAD: strategist, decisions, daily-plan)
+          read ID... | read --all           mark messages as read
+          reply ID TEXT                     answer a message; also marks it read and replied
+          send THREAD TEXT                  start a message without answering one
+               --attach FILE  --cite LABEL  --decision   (for reply and send; --attach and --cite may repeat)
+          get ATTACHMENT-ID --to FOLDER     copy an attachment out and check its SHA-256
+          search WORDS                      plain full-text search
+          serve                             answer the Hubvessa app over standard input and output
+
+        TEXT may be - to read it from standard input. Short ids (the first 8 characters) are fine.
+        The store is ~/Hubvessa/store, or HUBVESSA_STORE when that is set.
+        """
+    /// Returns what to print. Throws a readable error.
+    public static func run(_ args: [String], store open: () throws -> MessageStore, input: () -> Data = { FileHandle.standardInput.readDataToEndOfFile() }) throws -> String {
+        var words: [String] = [], attach: [String] = [], cites: [String] = [], side = Side.strategist, json = false, all = false, decision = false, limit = 40, to: String?
+        var i = 1, plain = false
+        func value(_ o: String) throws -> String { i += 1; guard i < args.count else { throw HubError("\(o) needs a value.") }; return args[i] }
+        while i < args.count {
+            let a = args[i]
+            if plain { words.append(a) } else {
+                switch a {
+                case "--": plain = true
+                case "--json": json = true
+                case "--all": all = true
+                case "--decision": decision = true
+                case "--attach": attach.append(try value(a))
+                case "--cite": cites.append(try value(a))
+                case "--to": to = try value(a)
+                case "--limit": guard let n = Int(try value(a)), n > 0 else { throw HubError("--limit needs a number.") }; limit = n
+                case "--as": guard let s = Side(rawValue: try value(a)) else { throw HubError("--as takes owner or strategist.") }; side = s
+                default: if a.hasPrefix("--") { throw HubError("Unknown option \(a). Run hubvessactl help.") }; words.append(a)
+                }
+            }
+            i += 1
+        }
+        guard let verb = args.first, !["help", "--help", "-h"].contains(verb) else { return help }
+        let s = try open()
+        let proposals = ProposalStore(s.folder.deletingLastPathComponent()); proposals.recover()
+        func body(_ w: ArraySlice<String>) -> String { w.first == "-" ? String(decoding: input(), as: UTF8.self).trimmingCharacters(in: .newlines) : w.joined(separator: " ") }
+        func full(_ short: String) throws -> Message {
+            let m = try s.locked { try s.messages("WHERE m.id LIKE ? LIMIT 2", [.text(short.filter { $0.isHexDigit || $0 == "-" } + "%")]) }
+            guard short.count >= 4, let f = m.first else { throw HubError("No message has the id \(short).") }
+            guard m.count == 1 else { throw HubError("More than one message starts with \(short). Use more of the id.") }
+            return f
+        }
+        func store(_ thread: String, _ text: String, answering: String?) throws -> String {
+            guard !text.isEmpty || !attach.isEmpty else { throw HubError("There is no text to store. Give TEXT, or - to read it from standard input.") }
+            let files = try attach.map { try s.receive(file: URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath)) }
+            let m = try s.add(Message(thread: thread, from: side, name: side == .strategist ? "Strategist" : NSFullUserName(), body: text, replyTo: answering, decision: decision, cites: cites, files: files))
+            return json ? try encoded(m) : "stored \(m.id.prefix(8)) in \(m.thread)"
+        }
+        switch verb {
+        case "init": return "The message store is ready at \(s.folder.path)"
+        case "status":
+            let t = try s.snapshot(for: side, thread: nil)
+            return (["store   \(s.folder.path)", "models  none", "helper  \(HelperVersion.current), proposals format \(HelperVersion.format)"] + proposals.notices().map { "notice  \($0)" } + t.threads.map { "\($0.id.padding(toLength: 12, withPad: " ", startingAt: 0)) \($0.total) messages, \($0.unread) unread by \(side.rawValue)" }).joined(separator: "\n")
+        case "inbox": let m = try s.unread(for: side); return json ? try encoded(m) : m.isEmpty ? "Nothing new." : m.map { text($0, s) }.joined(separator: "\n\n")
+        case "show": let m = try s.snapshot(for: side, thread: words.first ?? "strategist", limit: limit).messages; return json ? try encoded(m) : m.isEmpty ? "No messages." : m.map { text($0, s) }.joined(separator: "\n\n")
+        case "read":
+            guard all != !words.isEmpty else { throw HubError("Give message ids, or --all.") }
+            return "marked \(try s.markRead(by: side, ids: try words.map { try full($0).id })) as read"
+        case "reply":
+            guard let f = words.first else { throw HubError("Give the id of the message to answer.") }
+            let m = try full(f); return try store(m.thread, body(words.dropFirst()), answering: m.id)
+        case "send": guard let t = words.first else { throw HubError("Give a conversation: strategist, decisions or daily-plan.") }; return try store(t, body(words.dropFirst()), answering: nil)
+        case "get":
+            guard let id = words.first, let to else { throw HubError("Use: hubvessactl get ATTACHMENT-ID --to FOLDER") }
+            guard let a = try s.attachment(id) else { throw HubError("No attachment has the id \(id).") }
+            let out = URL(fileURLWithPath: (to as NSString).expandingTildeInPath).appending(path: a.name)
+            guard !FileManager.default.fileExists(atPath: out.path) else { throw HubError("\(out.path) already exists.") }
+            try FileManager.default.copyItem(at: s.path(a), to: out)
+            guard try Checksum.of(file: out) == a.sha256 else { try? FileManager.default.removeItem(at: out); throw HubError("\(a.name) does not match its SHA-256, so it was not kept.") }
+            return "\(out.path)\nsha256 \(a.sha256) checked"
+        case "search": let m = try s.search(words.joined(separator: " ")); return json ? try encoded(m) : m.isEmpty ? "No matches." : m.map { text($0, s) }.joined(separator: "\n\n")
+        default: throw HubError("Unknown command \(verb). Run hubvessactl help.")
+        }
+    }
+    static func encoded<T: Encodable>(_ v: T) throws -> String { let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]; return String(decoding: try e.encode(v), as: UTF8.self) }
+    static func text(_ m: Message, _ s: MessageStore) -> String {
+        let when = { let f = ISO8601DateFormatter(); f.timeZone = .current; return f.string(from: Date(timeIntervalSince1970: m.sent)) }()
+        var t = "[\(m.id.prefix(8))] \(m.thread) · \(m.name) · \(when) · \(m.delivery.rawValue)\(m.decision ? " · decision" : "")\n\(m.body)"
+        for f in m.files { t += "\nattachment \(f.id)  \(f.name)  \(f.size) bytes  sha256 \(f.sha256)\n  \(s.path(f).path)" }
+        return t
+    }
+}

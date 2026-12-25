@@ -1,0 +1,199 @@
+// The Messages tab: side list, strip, conversation, composer and details.
+import SwiftUI
+import AppKit
+import HubvessaCore
+
+enum When {
+    static func time(_ t: Double) -> String { Date(timeIntervalSince1970: t).formatted(Date.FormatStyle(locale: Locale(identifier: "en_US")).hour().minute()) .replacingOccurrences(of: "\u{202F}", with: " ") }
+    static func day(_ t: Double) -> String { let d = Date(timeIntervalSince1970: t), s = Date.FormatStyle(locale: Locale(identifier: "en_US")); return (d.formatted(s.weekday(.wide)) + " · " + d.formatted(s.month(.abbreviated).day())).uppercased() }
+    static func size(_ n: Int) -> String { n < 1024 ? "\(n) B" : n < 1 << 20 ? "\(Int((Double(n) / 1024).rounded())) KB" : String(format: "%.1f MB", Double(n) / 1_048_576) }
+}
+struct MessagesSide: View {
+    @Environment(\.pal) private var p
+    @ObservedObject var m: AppModel
+    var body: some View {
+        let list = m.snap.threads.isEmpty ? [Conversation(id: "strategist", title: "Strategist")] : m.snap.threads
+        VStack(alignment: .leading, spacing: 6) {
+            Head("CONVERSATIONS · \(list.count)")
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, c in
+                SideRow(lit: c.id == m.thread) { m.open(c.id) } _: {
+                    Dot([Tone.accent, .cyan, .plum][i % 3]); Name(c.title); Spacer(minLength: 4); Note(c.unread > 0 ? "\(c.unread) new" : "thread")
+                }
+            }
+            Head("PINNED")
+            if m.snap.pinned.isEmpty { Note("Right-click a message to pin it", .muted, size: 11).padding(.horizontal, 1) }
+            ForEach(m.snap.pinned.prefix(5)) { x in SideRow(lit: false) { m.reveal(x) } _: { Note(x.preview) }.help(x.body) }
+            Head("SEARCH · FULL-TEXT")
+            Field("Search messages…", Binding(get: { m.query }, set: { m.query = $0; m.search() }), mono: false).disabled(!m.online && m.query.isEmpty)
+            Spacer(minLength: 0)
+            Panel("DELIVERY") {
+                Para("Sent → stored on HubMachine → read by Strategist → reply stored → shown here.")
+                Wrap { Pill(.good, "sent"); Pill(.good, "stored"); Pill(.accent, "read"); Pill(.cyan, "replied") }
+            }
+        }
+    }
+}
+struct MessagesStrip: View {
+    @ObservedObject var m: AppModel
+    var body: some View {
+        Pill(.accent, "THREAD · \(m.title.uppercased())"); Pill(.good, "NO BROWSER NEEDED"); Pill(.plain, "STORED ON HUBMACHINE")
+        Spacer()
+        Segments(["All", "Files", "Decisions"], m.showing.rawValue) { m.showing = Showing(rawValue: $0)! }
+        Btn("Mark read") { m.markRead() }.disabled((m.current?.unread ?? 0) == 0 || !m.online)
+    }
+}
+struct MessagesTab: View {
+    @ObservedObject var m: AppModel
+    var body: some View {
+        GeometryReader { g in
+            let side = max(300, (g.size.width - 12) * 0.345)
+            HStack(spacing: 12) {
+                Panel(m.found == nil ? m.title.uppercased() : "SEARCH", m.found.map { "\($0.count) found" } ?? "conversation", fill: true) {
+                    if let f = m.found { Found(m: m, found: f) } else { Timeline(m: m, width: g.size.width - side - 34); Composer(m: m) }
+                }
+                ThreadDetails(m: m).frame(width: side)
+            }
+        }
+    }
+}
+struct Timeline: View {
+    @Environment(\.pal) private var p
+    @ObservedObject var m: AppModel
+    let width: CGFloat
+    var body: some View {
+        let list = m.shown
+        if list.isEmpty {
+            switch m.link {
+            case .looking: Vacant("Connecting to HubMachine", "Messages appear here in a moment.")
+            case .offline(let t): Vacant("HubMachine is not connected", t)
+            case .online: Vacant(m.showing == .all ? "No messages yet" : m.showing == .files ? "No attachments here" : "No decisions here", m.showing == .all ? "Write the first one below. It is stored on HubMachine for Strategist to read." : m.showing == .files ? "Messages with attachments are listed here." : "Right-click a message to mark it as a decision.")
+            }
+        } else {
+            ScrollViewReader { r in
+                ScrollView {
+                    VStack(spacing: 7) {
+                        if m.hasEarlier { Btn("Show earlier messages") { m.showEarlier() } }
+                        ForEach(Array(list.enumerated()), id: \.element.id) { i, x in
+                            if i == 0 || When.day(list[i - 1].sent) != When.day(x.sent) { Text(When.day(x.sent)).font(p.label(10.5, .semibold)).kerning(p.kern(0.4)).foregroundStyle(p.mu).padding(.vertical, 1) }
+                            Bubble(m: m, x: x, width: width).id(x.id)
+                        }
+                    }.frame(maxWidth: .infinity).padding(.bottom, 2)
+                }
+                .defaultScrollAnchor(.bottom)
+                .onChange(of: list.last?.id) { _, new in if let new { withAnimation { r.scrollTo(new, anchor: .bottom) } } }
+                .onChange(of: m.focus) { _, id in if let id { withAnimation { r.scrollTo(id, anchor: .center) } } }
+            }.frame(maxHeight: .infinity)
+        }
+    }
+}
+struct Bubble: View {
+    @Environment(\.pal) private var p
+    @ObservedObject var m: AppModel
+    let x: Message, width: CGFloat
+    var body: some View {
+        let mine = x.from == .owner, away = x.id == m.sending?.id, blue = mine && p.native, ink = blue ? Color.white : p.tx, tag = blue ? Color.white : p.cy
+        HStack(spacing: 0) {
+            if mine { Spacer(minLength: width * 0.22) }
+            VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 5) {
+                    if !x.body.isEmpty { Text(x.body).font(.ui(13)).lineSpacing(2).foregroundStyle(ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+                    if !x.cites.isEmpty { Wrap(gap: 3) { ForEach(Array(x.cites.enumerated()), id: \.offset) { _, c in Text(c).font(p.label(10.5, .semibold)).foregroundStyle(tag).padding(.horizontal, 5).padding(.vertical, 1).overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(tag.opacity(0.55), lineWidth: p.native ? 0.75 : 1)) } } }
+                    ForEach(x.files) { f in
+                        HStack(spacing: 8) {
+                            Text(f.kind).font(p.label(12.5)).foregroundStyle(tag); Text("\(f.name) · \(When.size(f.size))").font(.ui(13)).foregroundStyle(ink).lineLimit(1).truncationMode(.middle)
+                            Btn(m.fetching.contains(f.id) ? "Saving…" : "Download") { m.download(f) }.disabled(m.fetching.contains(f.id) || away)
+                        }.padding(.leading, 8).padding(.trailing, 5).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: p.native ? 8 : 6).fill(blue ? .white.opacity(0.18) : p.native ? p.knob : p.card)).overlay(RoundedRectangle(cornerRadius: p.native ? 8 : 6).strokeBorder(blue ? .white.opacity(0.25) : p.bd, lineWidth: p.hair))
+                    }
+                }
+                .padding(.horizontal, 11).padding(.vertical, 7)
+                .background(shape(mine).fill(mine ? p.sel : p.theirs)).overlay(shape(mine).strokeBorder(m.focus == x.id ? (p.native ? p.tx : p.ac) : p.native ? .clear : mine ? p.bs : p.bd, lineWidth: 1))
+                Text("\(x.name) · \(When.time(x.sent))\(mine ? " · \(x.delivery.rawValue)" : "")\(x.decision ? " · decision" : "")").font(p.label(10.5)).foregroundStyle(p.mu)
+            }
+            if !mine { Spacer(minLength: width * 0.22) }
+        }
+        .contextMenu {
+            Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(x.body, forType: .string) }
+            Button(x.pinned ? "Unpin" : "Pin") { m.pin(x) }.disabled(away)
+            Button(x.decision ? "Not a decision" : "Mark as decision") { m.decide(x) }.disabled(away)
+        }
+        .accessibilityElement(children: .contain)
+    }
+    func shape(_ mine: Bool) -> UnevenRoundedRectangle { { let r: CGFloat = p.native ? 15 : 12, s: CGFloat = p.native ? 5 : 4; return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: mine ? r : s, bottomTrailingRadius: mine ? s : r, topTrailingRadius: r, style: .continuous) }() }
+}
+struct Composer: View {
+    @Environment(\.pal) private var p
+    @ObservedObject var m: AppModel
+    @FocusState private var typing: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            p.bd.frame(height: p.hair)
+            if let t = m.problem {
+                HStack(alignment: .top, spacing: 8) {
+                    Dot(.bad).padding(.top, 4); Text(t).font(.ui(12.5)).foregroundStyle(p.rd).fixedSize(horizontal: false, vertical: true).textSelection(.enabled); Spacer(minLength: 0)
+                    if !m.online { Btn("Connection") { m.tab = .settings; m.section = "Connection" } }
+                    Btn("Dismiss") { m.problem = nil }
+                }
+            }
+            if !m.draft.files.isEmpty || m.draft.decision {
+                Wrap {
+                    if m.draft.decision { chip("decision") { m.draft.decision = false } }
+                    ForEach(m.draft.files) { f in chip(f.name) { m.draft.files.removeAll { $0.id == f.id } } }
+                }
+            }
+            HStack(spacing: 8) {
+                Pick("＋", label: "More") { Button("Attach files…") { m.chooseFiles() }; Button(m.draft.decision ? "Send as a normal message" : "Send as a decision") { m.draft.decision.toggle() } }.disabled(m.sending != nil)
+                TextField("", text: Binding(get: { m.typed }, set: { m.typed = $0 }), prompt: Text("Message \(m.title)…").foregroundStyle(p.mu), axis: .vertical).lineLimit(1...5)
+                    .textFieldStyle(.plain).font(.ui(12.5)).foregroundStyle(p.tx).focused($typing).onSubmit { m.send(); typing = true }.disabled(m.sending != nil).accessibilityLabel("Message")
+                    .padding(.horizontal, 10).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: p.native ? 7 : 5).fill(p.field)).overlay(RoundedRectangle(cornerRadius: p.native ? 7 : 5).strokeBorder(p.native ? p.bd : p.bs, lineWidth: p.hair))
+                Btn("Attach") { m.chooseFiles() }.disabled(m.sending != nil)
+                Btn(m.sending == nil ? "Send" : "Sending…", .primary) { m.send() }.disabled(!m.canSend)
+            }
+        }
+        .dropDestination(for: URL.self) { u, _ in m.attach(u); return true }
+    }
+    func chip(_ t: String, _ remove: @escaping () -> Void) -> some View {
+        HStack(spacing: 6) { Note(t, .cyan, size: 11).frame(maxWidth: 260); Button(action: remove) { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(p.t2) }.buttonStyle(.plain).disabled(m.sending != nil).accessibilityLabel("Remove \(t)") }
+            .fixedSize().padding(.horizontal, 8).padding(.vertical, 3).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(p.bd, lineWidth: 1))
+    }
+}
+struct Found: View {
+    @Environment(\.pal) private var p
+    @ObservedObject var m: AppModel
+    let found: [Message]
+    var body: some View {
+        if found.isEmpty { Vacant("No matches", "Search looks for every word, in messages and attachment names.") }
+        else {
+            ScrollView { LazyVStack(spacing: 0) { ForEach(found) { x in
+                Button { m.reveal(x) } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(x.body.isEmpty ? x.preview : x.body).font(.ui(13)).foregroundStyle(p.tx).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                        Note("\(m.snap.threads.first { $0.id == x.thread }?.title ?? x.thread) · \(x.name) · \(When.day(x.sent).capitalized), \(When.time(x.sent))", .muted, size: 10.5)
+                    }.padding(.vertical, 7).overlay(alignment: .bottom) { p.faint.frame(height: p.hair) }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            } } }.frame(maxHeight: .infinity)
+        }
+    }
+}
+struct ThreadDetails: View {
+    @Environment(\.pal) private var p
+    @ObservedObject var m: AppModel
+    var body: some View {
+        Fits("thread details") { VStack(spacing: 12) {
+            Panel("THREAD DETAILS") {
+                VStack(spacing: 0) { Pair("With", "Strategist"); Pair("Messages today", "\(m.today)"); Pair("Attachments", "\(m.threadFiles.count)"); Pair("Stored on", "HubMachine"); Pair("Search", "full-text") }
+            }
+            Panel("HOW A REPLY ARRIVES") {
+                Para("1. You send from any desk Mac.\n2. HubMachine stores the message.\n3. Strategist reads it and writes a reply.\n4. The reply appears in this thread.")
+                Para("Open choice: how soon Strategist looks for new messages. Nothing wakes it yet.", .warn)
+            }
+            Panel("ATTACHMENTS · \(m.threadFiles.count)", fill: true) {
+                if m.threadFiles.isEmpty { Para("Files sent in this conversation are listed here.") }
+                ScrollView { LazyVStack(spacing: 0) { ForEach(m.threadFiles) { f in
+                    Button { m.download(f) } label: {
+                        HStack(spacing: 8) { Text(f.kind).font(p.label(12.5)).foregroundStyle(p.cy); Text(f.name).font(.ui(13.5)).foregroundStyle(p.tx).lineLimit(1).truncationMode(.middle); Spacer(minLength: 4); Note(When.size(f.size)) }.frame(height: 26).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help("Download \(f.name)").accessibilityLabel("Download \(f.name)")
+                } } }
+            }
+        } }
+    }
+}

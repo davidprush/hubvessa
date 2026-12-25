@@ -1,0 +1,38 @@
+// Settings, kept on this Mac only.
+import Foundation
+
+public struct Preferences: Codable, Equatable, Sendable {
+    public enum Look: String, Codable, Sendable, CaseIterable { case system, dark, light, huddy, slate
+        public var title: String { switch self { case .system: "System (default)"; case .dark: "Dark"; case .light: "Light"; case .huddy: "HUDdy"; case .slate: "HUDdy Slate" } }
+    }
+    public enum Way: String, Codable, Sendable, CaseIterable { case local, ssh }
+    public var look = Look.system, way = Way.local
+    /// The Mac picked on the local network, and the name or ssh alias used elsewhere.
+    public var localHost = "", sshHost = "", account = "", helper = Address.usualHelper
+    public var notify = true, downloads = "", name = ""
+    public init() {}
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self), n = Preferences()
+        func get<T: Decodable>(_ k: CodingKeys, _ v: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? v }
+        look = get(.look, n.look); way = get(.way, n.way); localHost = get(.localHost, ""); sshHost = get(.sshHost, ""); account = get(.account, ""); helper = get(.helper, n.helper); notify = get(.notify, true); downloads = get(.downloads, ""); name = get(.name, "")
+    }
+    public var address: Address { Address(host: way == .local ? localHost : sshHost, account: account, helper: helper) }
+    public var folder: URL { downloads.isEmpty ? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Downloads/Hubvessa") : URL(fileURLWithPath: downloads) }
+}
+
+/// The app's own folder on this Mac.
+public struct LocalFiles: Sendable {
+    public let folder: URL
+    public init(_ folder: URL) { self.folder = folder }
+    public static func standard(_ env: [String: String] = ProcessInfo.processInfo.environment) -> LocalFiles {
+        LocalFiles(env["HUBVESSA_HOME"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/Hubvessa"))
+    }
+    public func load<T: Decodable>(_ name: String, _ none: T) -> T { (try? Data(contentsOf: folder.appending(path: name))).flatMap { try? JSONDecoder().decode(T.self, from: $0) } ?? none }
+    public func save<T: Encodable>(_ name: String, _ v: T) throws {
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            let f = folder.appending(path: name)
+            try JSONEncoder().encode(v).write(to: f, options: .atomic); try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: f.path)
+        } catch { throw HubError("Hubvessa could not save to \(folder.path). \(error.localizedDescription)") }
+    }
+}

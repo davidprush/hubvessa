@@ -1,0 +1,94 @@
+# Changelog
+
+This is the public edition. It is the same app as the private 0.5.7, with the machine and assistant names replaced by HubMachine and Strategist.
+
+## 0.5.7, stage 4 UI polish
+
+- Planning: the proposals table gives the File column more room again, so a long name such as Garden-Roadmap-2.1.0.md is shown in full at the smallest window, as it nearly was in 0.5.5. The Change and From columns keep only the room their words need, and the columns sit a little closer together. "rejected, nothing written", "file changed", "waiting for you", "Add a line", "Change a line" and "Strategist" are still shown in full in Light, Dark, HUDdy and HUDdy Slate.
+- The wrapped error banner and outcome line, and the Dismiss button on the compose panel, stay as they were in 0.5.6.
+
+## 0.5.6, stage 4 UI fixes
+
+- Planning: a failed approval, rejection or proposal shows its whole reason. The error banner and the outcome line above it wrap onto more lines, in the proposal panel and in the compose panel, so nothing ends in an ellipsis at the smallest window in any theme.
+- Planning: the State column of the proposals table is wider, so "rejected, nothing written" is shown in full in HUDdy and HUDdy Slate as well as in Light and Dark. The other columns stay readable.
+- Planning: the compose panel's error banner has a Dismiss button, like the proposal panel's.
+
+## 0.5.5, stage 4 UI polish
+
+- Planning: when an approval or a rejection fails, the reason stays on screen after the proposals are read again, and through the regular refresh. It goes away when you start another approval or rejection, send a proposal, press Dismiss, or a decision succeeds.
+- Planning: a proposal that was closed because the file was edited by something else is labelled "file changed", which matches its outcome "Not approved cleanly", instead of "rejected, nothing written". A proposal you rejected yourself is still labelled "rejected, nothing written".
+
+## 0.5.4, stage 4 caveat fixes
+
+- Planning: the clean-up after a stopped helper removes only files that helper made. Each temporary file is tagged with its own name and file number, and the approval note says which two files are changing places. If another file was put there in the last instant and the helper was stopped before it could undo that, the next run puts the other file back in its place.
+- Planning: if something else edits the file while an approval's state cannot be saved, that edit is kept and the proposal is closed as "Not approved cleanly", at once or as soon as the proposals can be saved. It no longer stays waiting, and it cannot be approved again.
+- Planning: on a disk that cannot exchange two files in one step (anything but APFS), an approval is refused with the reason and nothing changes. A plain rename could lose an edit saved at the same moment.
+- Planning: `proposals/.format-version` says which form the proposals have and what this helper last saved. Proposals from a newer helper are not changed. A change by an older helper is reported before the next change goes ahead, and one made during an approval is not written over. A proposals file that cannot be read is not written over either.
+- hubvessactl: `status` also shows the helper's version and anything that needs a look.
+
+## 0.5.3, stage 4 caveat fixes
+
+- Planning: a helper that is stopped part way through a write no longer leaves a hidden temporary file behind for good. The next time any helper runs, it removes them from roadmap/, plans/daily/ and proposals/. A link, or a file still being written, is left alone.
+- Planning: an approval exchanges the new file with the old one in one step and then checks that the file that came out is the one that was checked. If a link or another file was put there in the last instant, it is put back and the approval is refused. Folders on the way are opened one at a time, and none may be a link.
+- Planning: the file and the proposal's state change together. The state is written out before the file is touched; if it still cannot be saved, the old file itself is put back and the proposal stays waiting. If the helper is stopped between the two, the next run finishes the record.
+- Planning: only one helper changes the proposals at a time.
+
+## 0.5.2, stage 4 fixes
+
+- Planning: an approval writes the new text to a new file in the same folder and swaps it in only when it is complete, as 0.5.0 did. A write that fails leaves the roadmap or plan exactly as it was.
+- Planning: a hard link, a file that also has another name, is refused as a proposal target, when the proposal is made and again when it is approved. The file that is replaced must be the same one that was checked.
+
+## 0.5.1, stage 4 fixes
+
+- Planning: a proposal target is checked after every symlink is resolved, when the proposal is made and again when it is approved. A link that leads outside the roadmap and the daily plans is refused, and approving never replaces a link or writes through one.
+- Planning: the sidebar shows PROPOSALS above FILES, so the proposals list is fully in view at the smallest window size.
+
+## 0.4.1, Graph fix
+
+- Graph: the SELECTED pill moved from the top right of the graph into the strip, so it no longer covers the "Search the seed list" label. A test reads the drawn window and checks that both are readable and do not overlap, in every theme and at every size.
+
+## 0.5.0, stage 4: Planning, roles, MCP connections and guardrails
+
+- Planning works. Propose an edit to a roadmap or a daily plan: change, add or remove one line. A proposal is kept in proposals/ beside the hub and changes nothing.
+- A proposal shows the file, the change and the lines it would change, with Approve and Reject. Both ask first.
+- Only Approve writes, and only to that roadmap or plan, and only if the file has not changed since the proposal was made. Rejecting or leaving a proposal leaves the stored roadmap and plans as they were.
+- Only roadmap files and daily plans can be proposed for. Rules, skills and history stay read-only.
+- Roles: CHIEF, OPS, CHECKER, SPECIALIST and MISC, with how a request moves through them. They describe work that already happens; they are not new bots.
+- MCP connections: the app's link to HubMachine, the read-only hub files, and Planning proposals. Outside MCP services and the desk Macs are shown as not connected.
+- Guardrails: what waits for approval and what stays read-only.
+- HubMachine's helper hubvessactl needs this version for Planning. With an older helper, Planning says so and nothing can be written.
+
+## 0.4.0, stage 3: 3D Metal view and Graph
+
+- 3D view drawn with Metal: fleet Macs, projects, processes and message flow, with layer switches, filters, Spin, Reset camera and a Test list
+- Drag to rotate, option-drag to pan, scroll to zoom, click a node for its details, its process and links to Roadmap, History, Files, Telemetry and Messages
+- A list instead of the 3D view when Metal is not available
+- Graph of machines, projects, bots, roadmap items, rules and skills, with Find a node, Fit and Reset, and the links, messages, files and history of the chosen node
+- Both views are read-only and use only what the other tabs already read from HubMachine
+- Planning still says that it comes later
+
+
+## 0.3.0, stage 2: read-only hub
+
+- Roadmap, Today, History, Files, Telemetry, Rules and Skills, all read-only
+- Downloads from HubMachine are kept only when their SHA-256 matches
+- Plain full-text search over files, history, rules and skills
+- HubMachine's processor, memory and swap, with its build and soak records
+- Ask about this prepares a message to Strategist and sends nothing by itself
+- Planning, 3D view and Graph still say that they come later
+- Update `hubvessactl` on HubMachine for the new tabs. Messages keeps working between 0.2.0 and 0.3.0 either way
+
+## 0.2.0, themes
+
+- System is the default theme and follows macOS: the new Dark or the new Light
+- Dark and Light use the system typeface and macOS's own blurred materials
+- HUDdy and HUDdy Slate stay available
+- The theme is chosen only in Settings, Appearance; the title-bar switch is gone
+
+## 0.1.0, stage 1: messaging
+
+- Messages tab: conversations, thread, composer, attachments, downloads, pins, decisions and full-text search
+- Delivery states: sent, stored, read, replied
+- `hubvessactl`, the small message store helper for HubMachine
+- Settings for theme, connection, messages and downloads
+- HUDdy and HUDdy Slate

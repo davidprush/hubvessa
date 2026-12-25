@@ -1,0 +1,51 @@
+// What the app and HubMachine say to each other: one JSON object per line, each way.
+import Foundation
+
+public struct Request: Codable, Sendable {
+    public enum Op: String, Codable, Sendable, CaseIterable { case hello, sync, send, put, get, read, flag, search
+        /// The hub's read-only requests. None of them changes anything on HubMachine.
+        case records, history, list, look, piece, find, telemetry
+        /// Stage 4 planning. Listing and proposing never change the hub; only an approval writes, and only the roadmap or a plan.
+        case plans, proposals, propose, approve, reject }
+    public var op: Op
+    public var rev: Int?, thread: String?, limit: Int?, through: Int?, text: String?
+    public var edit: PlanProposal?, message: Message?, id: String?, name: String?, offset: Int?, data: Data?, sha256: String?, pinned: Bool?, decision: Bool?, path: String?, mark: String?
+    public init(_ op: Op) { self.op = op }
+}
+public struct Reply: Codable, Sendable {
+    public var error: String?, app: String?, protocolVersion: Int?, host: String?
+    public var rev: Int?, snapshot: Snapshot?, message: Message?, found: [Message]?, attachment: Attachment?, data: Data?, count: Int?
+    public var proposals: [PlanProposal]?, targets: [HubFile]?, texts: [String: String]?, proposal: PlanProposal?, stage4: Bool?
+    public var mark: String?, records: Records?, entries: [Entry]?, listing: Listing?, look: FileLook?, hits: FileHits?, telemetry: Telemetry?
+    public init() {}
+    public static let name = "hubvessa", version = 1
+}
+enum Wire {
+    static func line<T: Encodable>(_ v: T) throws -> Data { let e = JSONEncoder(); e.outputFormatting = [.withoutEscapingSlashes]; return try e.encode(v) + Data([10]) }
+    /// Writes everything, or says the other end is gone. Never raises SIGPIPE.
+    static func write(_ d: Data, to fd: Int32) throws {
+        _ = fcntl(fd, F_SETNOSIGPIPE, 1)
+        try d.withUnsafeBytes { b in
+            var at = 0
+            while at < b.count { let n = Darwin.write(fd, b.baseAddress! + at, b.count - at); if n < 0 { if errno == EINTR { continue }; throw HubError("The connection closed.") }; at += n }
+        }
+    }
+}
+/// Reads whole lines from a pipe.
+final class Lines {
+    private let fd: Int32; private var held = Data()
+    init(_ fd: Int32) { self.fd = fd }
+    func next(most: Int = 256 << 20) throws -> Data? {
+        var from = held.startIndex
+        while true {
+            if let i = held[from...].firstIndex(of: 10) { let l = Data(held[held.startIndex..<i]); held = Data(held[(i + 1)...]); return l }
+            from = held.endIndex
+            guard held.count < most else { throw HubError("The answer was too long.") }
+            var b = [UInt8](repeating: 0, count: 1 << 16)
+            let n = Darwin.read(fd, &b, b.count)
+            if n < 0 { if errno == EINTR { continue }; return nil }
+            if n == 0 { return nil }
+            held.append(contentsOf: b[0..<n])
+        }
+    }
+}

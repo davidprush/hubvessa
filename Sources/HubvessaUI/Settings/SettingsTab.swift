@@ -1,0 +1,86 @@
+// The Settings tab: only what messaging needs. Rows about later parts say so.
+import SwiftUI
+import HubvessaCore
+
+struct SettingsSide: View {
+    @ObservedObject var m: AppModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Head("SECTIONS")
+            ForEach(["Appearance", "Connection", "Messages", "Access", "Downloads", "Privacy"], id: \.self) { s in SideRow(lit: m.section == s) { m.section = s } _: { Name(s) } }
+            Spacer(minLength: 0)
+            Para("Settings live on this Mac. Messages and attachments live on HubMachine.")
+        }
+    }
+}
+struct SettingsStrip: View {
+    @ObservedObject var m: AppModel
+    var body: some View {
+        Pill(.accent, "THIS MAC · \(m.mac.uppercased())")
+        switch m.link { case .online: Pill(.good, "HUBMACHINE REACHABLE"); case .looking: Pill(.warn, "CONNECTING"); case .offline: Pill(.bad, "HUBMACHINE NOT CONNECTED") }
+        Spacer()
+        Btn(m.link == .looking ? "Testing…" : "Test connection") { m.reconnect() }.disabled(m.link == .looking || m.sending != nil)
+    }
+}
+struct SettingsTab: View {
+    @ObservedObject var m: AppModel
+    var body: some View {
+        GeometryReader { g in
+            HStack(spacing: 12) {
+                Fits("settings, left") { VStack(spacing: 12) {
+                    Panel("APPEARANCE", chosen: m.section == "Appearance") {
+                        Setting("Theme") { Segments(Preferences.Look.allCases.map(\.title), Preferences.Look.allCases.firstIndex(of: m.prefs.look)!) { m.setLook(Preferences.Look.allCases[$0]) } }
+                        Para("System, the default, follows macOS. HUDdy and HUDdy Slate are optional.")
+                        Pair("Text size", "default")
+                    }
+                    ConnectionCard(m: m)
+                    Panel("MESSAGES", fill: true, chosen: m.section == "Messages") {
+                        Setting("Notify me of new replies") { Button { m.toggleNotify() } label: { Pill(m.prefs.notify ? .good : .muted, m.prefs.notify ? "on" : "off").contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("Notify me of new replies").accessibilityValue(m.prefs.notify ? "on" : "off") }
+                        Setting("Your name in messages") { Field(m.me, Binding(get: { m.prefs.name }, set: { m.prefs.name = $0; m.savePrefs() }), mono: false).frame(width: 200) }
+                        Pair("Show delivery state", "sent · stored · read · replied")
+                        Pair("Keep attachments", "on HubMachine")
+                    }
+                } }.frame(width: (g.size.width - 12) * 0.545)
+                Fits("settings, right") { VStack(spacing: 12) {
+                    Panel("ACCESS", chosen: m.section == "Access") {
+                        VStack(spacing: 0) { Pair("Messages", "read and send"); Pair("Roadmap", "later stage", .muted); Pair("Today", "later stage", .muted); Pair("History", "later stage", .muted); Pair("Files", "later stage", .muted); Pair("Edits", "stage 4, with your approval", .muted) }
+                    }
+                    Panel("DOWNLOADS", chosen: m.section == "Downloads") {
+                        Setting("Save to") { Btn(m.folderName) { m.chooseFolder() } }
+                        Pair("Verify SHA-256 after download", "on"); Pair("Ask before replacing a file", "on")
+                    }
+                    Panel("PRIVACY AND RULES", fill: true, chosen: m.section == "Privacy") {
+                        line(.bad, "No local models on HubMachine, ever."); line(.good, "Search over messages is plain full-text search."); line(.good, "No browser window is needed on the desk Macs."); line(.good, "No outside API keys. This stage has none to turn on.")
+                    }
+                } }
+            }
+        }.onAppear { m.look() }
+    }
+    func line(_ t: Tone, _ s: String) -> some View { HStack(alignment: .firstTextBaseline, spacing: 6) { Dot(t); Para(s) } }
+}
+struct Setting<C: View>: View {
+    @Environment(\.pal) private var p
+    let name: String
+    @ViewBuilder var control: C
+    init(_ n: String, @ViewBuilder _ c: () -> C) { name = n; control = c() }
+    var body: some View { HStack(spacing: 10) { Text(name).font(.ui(13.5)).foregroundStyle(p.tx).lineLimit(1).fixedSize(); Spacer(minLength: 8); control }.frame(minHeight: 25) }
+}
+struct ConnectionCard: View {
+    @Environment(\.pal) private var p
+    @ObservedObject var m: AppModel
+    var body: some View {
+        let local = m.prefs.way == .local
+        Panel("CONNECTION", "to HubMachine", chosen: m.section == "Connection") {
+            Setting("Reach HubMachine over") { Segments(["Local network", "SSH"], local ? 0 : 1) { m.setWay($0 == 0 ? .local : .ssh) } }
+            Setting(local ? "HubMachine address" : "SSH name or address") {
+                if local { Pick("Find ▾", label: "Find Macs on this network") { if m.nearby.isEmpty { Text("No Macs with Remote Login found yet") }; ForEach(m.nearby, id: \.self) { h in Button(h) { m.pickNearby(h) } } } }
+                Field(local ? "name.local" : "name, address or ssh alias", local ? $m.prefs.localHost : $m.prefs.sshHost) { m.reconnect() }.frame(width: 200)
+            }
+            Setting("Account, helper") { Field("same account", $m.prefs.account) { m.reconnect() }.frame(width: 104); Field(Address.usualHelper, $m.prefs.helper) { m.reconnect() }.frame(width: 212).help("Where hubvessactl is on HubMachine") }
+            // The reason for a failed connection can take three lines, so it takes the key row's place.
+            if case .offline = m.link {} else { Pair("SSH key", "this Mac's own key, no password prompts") }
+            switch m.link { case .online: Pair("Status", "connected", .good); case .looking: Pair("Status", "connecting", .warn)
+            case .offline(let t): Text(t).font(.ui(12.5)).foregroundStyle(p.rd).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
+        }
+    }
+}

@@ -1,0 +1,121 @@
+// Everything the Messages tab does.
+import SwiftUI
+import AppKit
+import HubvessaCore
+
+extension AppModel {
+    var current: Conversation? { snap.threads.first { $0.id == thread } }
+    var title: String { current?.title ?? thread.capitalized }
+    var draft: Draft { get { drafts.by[thread] ?? Draft() } set { drafts.by[thread] = newValue.isEmpty && !newValue.decision ? nil : newValue; keepDrafts() } }
+    var typed: String { get { draft.text } set { guard newValue != draft.text else { return }; draft.text = newValue } }
+    var canSend: Bool { sending == nil && !draft.isEmpty }
+    /// The messages under the chosen filter, with the one on its way at the end.
+    var shown: [Message] {
+        var m = snap.messages.filter { $0.thread == thread }
+        if let s = sending, s.thread == thread, !m.contains(where: { $0.id == s.id }) { m.append(s) }
+        switch showing { case .all: return m; case .files: return m.filter { !$0.files.isEmpty }; case .decisions: return m.filter(\.decision) }
+    }
+    var threadFiles: [Attachment] { snap.messages.filter { $0.thread == thread }.flatMap(\.files) }
+    var today: Int { snap.messages.filter { $0.thread == thread && Calendar.current.isDateInToday(Date(timeIntervalSince1970: $0.sent)) }.count }
+    var hasEarlier: Bool { (current?.total ?? 0) > snap.messages.count && snap.messages.first?.thread == thread }
+
+    // MARK: Drafts
+
+    func keepDrafts() { saveTask?.cancel(); saveTask = Task { try? await Task.sleep(for: .milliseconds(400)); if !Task.isCancelled { saveDrafts() } } }
+    func saveDrafts() { saveTask?.cancel(); do { try files.save("drafts.json", drafts) } catch { say(error.localizedDescription) } }
+
+    // MARK: Looking
+
+    func refresh() async {
+        if busy { again = true; return }
+        busy = true; defer { busy = false }
+        repeat {
+            again = false
+            let r = round, t = thread
+            var q = Request(.sync); q.thread = t; q.limit = limit
+            // Unchanged since last time means nothing is sent back.
+            q.rev = snap.rev > 0 && loaded == "\(t)|\(limit)" ? snap.rev : nil
+            do {
+                let a = try await hub.call(q)
+                guard r == round else { again = true; continue }
+                if let s = a.snapshot { if t == thread { snap = s; loaded = "\(t)|\(q.limit!)" } else { again = true }; notice(s) }
+                link = .online
+            } catch { guard r == round else { again = true; continue }; link = .offline(error.localizedDescription) }
+        } while again && !Task.isCancelled
+    }
+    /// Announces each new reply once. What was already there when the app opened is not announced.
+    func notice(_ s: Snapshot) {
+        let last = Dictionary(uniqueKeysWithValues: s.threads.map { ($0.id, $0.newest?.seq ?? 0) })
+        if let seen, prefs.notify { for c in s.threads { if let m = c.newest, m.seq > (seen[c.id] ?? 0), m.read == nil { announce(m, c.title) } } }
+        seen = last
+    }
+    func open(_ t: String) { found = nil; query = ""; guard t != thread else { return }; thread = t; limit = 300; problem = nil; focus = nil; Task { await refresh() } }
+    func reveal(_ m: Message) {
+        found = nil; query = ""; showing = .all
+        if thread != m.thread { thread = m.thread; limit = 300; problem = nil }
+        Task {
+            await refresh()
+            if !snap.messages.contains(where: { $0.id == m.id }) { limit = 1_000_000; await refresh() }
+            focus = m.id
+        }
+    }
+    func showEarlier() { limit += 300; Task { await refresh() } }
+    func search() {
+        searchTask?.cancel()
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { found = nil; return }
+        searchTask = Task {
+            try? await Task.sleep(for: .milliseconds(250)); guard !Task.isCancelled else { return }
+            var r = Request(.search); r.text = q
+            do { let f = try await hub.call(r).found; if !Task.isCancelled { found = f ?? [] } } catch { if !Task.isCancelled { found = nil; problem = "Search needs HubMachine. \(error.localizedDescription)" } }
+        }
+    }
+    func markRead() {
+        guard let last = snap.messages.last?.seq, snap.messages.last?.thread == thread else { return }
+        var q = Request(.read); q.thread = thread; q.through = last
+        act(q)
+    }
+    func pin(_ m: Message) { var q = Request(.flag); q.id = m.id; q.pinned = !m.pinned; act(q) }
+    func decide(_ m: Message) { var q = Request(.flag); q.id = m.id; q.decision = !m.decision; act(q) }
+    private func act(_ q: Request) { Task { do { _ = try await hub.call(q); await refresh() } catch { problem = error.localizedDescription } } }
+
+    // MARK: Sending
+
+    func attach(_ urls: [URL]) { guard sending == nil else { return }; for u in urls where u.isFileURL && !draft.files.contains(where: { $0.path == u.path }) { draft.files.append(Draft.File(path: u.path)) } }
+    func chooseFiles() { let o = NSOpenPanel(); o.allowsMultipleSelection = true; o.canChooseDirectories = false; o.prompt = "Attach"; if o.runModal() == .OK { attach(o.urls) } }
+    /// The text stays in the composer, and on disk, until HubMachine says the message is stored.
+    func send() { Task { await deliver() } }
+    func deliver() async {
+        guard canSend else { return }
+        let t = thread; var d = draft; d.willTry(); drafts.by[t] = d; saveDrafts(); problem = nil; showing = .all
+        var m = Message(id: d.id, thread: t, from: .owner, name: me, body: d.text.trimmingCharacters(in: .whitespacesAndNewlines), decision: d.decision)
+        sending = m
+        do {
+            for f in d.files { m.files.append(try await Transfer.send(URL(fileURLWithPath: f.path), id: f.id, over: hub)) }
+            var q = Request(.send); q.message = m
+            guard let kept = try await hub.call(q).message else { throw HubError("HubMachine did not confirm the message.") }
+            if snap.messages.last?.thread == t || snap.messages.isEmpty, t == thread, !snap.messages.contains(where: { $0.id == kept.id }) { snap.messages.append(kept) }
+            drafts.by[t] = nil; saveDrafts(); sending = nil
+            await refresh()
+        } catch {
+            sending = nil
+            if error is Unreachable { link = .offline(error.localizedDescription) }
+            let kept = "\(error.localizedDescription) Your message is kept here."
+            if t == thread { problem = kept } else { say("The message in \(t) was not sent. It is kept there.") }
+        }
+    }
+
+    // MARK: Downloads
+
+    func download(_ a: Attachment) {
+        let f = Transfer.target(a, in: prefs.folder)
+        guard FileManager.default.fileExists(atPath: f.path) else { Task { await fetch(a, replace: false) }; return }
+        dialog = Dialog(title: "Replace \(f.lastPathComponent)?", text: "A file with this name is already in \(prefs.folder.lastPathComponent). Replacing it can't be undone.", ok: "Replace", bad: true) { Task { await self.fetch(a, replace: true) } }
+    }
+    func fetch(_ a: Attachment, replace: Bool) async {
+        guard fetching.insert(a.id).inserted else { return }
+        defer { fetching.remove(a.id) }
+        do { let u = try await Transfer.fetch(a, into: prefs.folder, replace: replace, over: hub); say("Saved \(u.lastPathComponent), SHA-256 checked") } catch { problem = error.localizedDescription }
+    }
+    func showDownloads() { try? FileManager.default.createDirectory(at: prefs.folder, withIntermediateDirectories: true); NSWorkspace.shared.open(prefs.folder) }
+}

@@ -1,0 +1,102 @@
+// What the window shows. Each feature adds its own actions in its own folder.
+import SwiftUI
+import HubvessaCore
+
+enum Tab: String, CaseIterable, Sendable { case messages, roadmap, planning, today, history, files, telemetry, view3D = "3D view", graph, rules, skills, settings
+    var works: Bool { self == .messages || self == .settings || reads }
+    /// The read-only tabs. They look at HubMachine and change nothing there.
+    var reads: Bool { [.roadmap, .planning, .today, .history, .files, .telemetry, .rules, .skills, .view3D, .graph].contains(self) }
+    var title: String { self == .view3D ? rawValue : rawValue.capitalized }
+}
+enum Showing: Int, Sendable { case all, files, decisions }
+enum LinkState: Equatable, Sendable { case looking, online, offline(String) }
+struct Dialog { var title: String, text: String, ok: String, bad = false, single = false, action: (() -> Void)? }
+
+@MainActor public final class AppModel: ObservableObject {
+    @Published var tab = Tab.messages { didSet { if tab != oldValue, tab.reads { hubProblem = nil; Task { await lookAtHub() } } } }
+    @Published var prefs: Preferences
+    @Published var dark = true               // the Mac's own appearance, for the System theme
+    @Published var link = LinkState.looking
+    @Published var snap = Snapshot()
+    @Published var thread = "strategist"
+    @Published var showing = Showing.all
+    @Published var query = ""
+    @Published var found: [Message]?
+    @Published var focus: String?            // the message to bring into view
+    @Published var drafts: Drafts
+    @Published var sending: Message?
+    @Published var problem: String?          // shown above the composer until the next try
+    @Published var said: String?             // a short confirmation in the status bar
+    @Published var fetching: Set<String> = []
+    @Published var dialog: Dialog?
+    @Published var section = "Appearance"
+    @Published var nearby: [String] = []
+    @Published var limit = 300
+    // What the read-only tabs show, and what is chosen in each.
+    @Published var records: Records?
+    @Published var hubProblem: String?
+    @Published var roadmapPick = RoadmapPick()
+    @Published var todayPick = TodayPick()
+    @Published var historyPick = HistoryPick()
+    @Published var historyFound: [Entry]?
+    @Published var listings: [String: Listing] = [:]
+    @Published var folder = ""
+    @Published var file: String?
+    @Published var looked: FileLook?
+    @Published var fileQuery = ""
+    @Published var hits: FileHits?
+    @Published var previewing = false
+    @Published var saved: [Saved]
+    @Published var telemetry: Telemetry?
+    @Published var thisMac: Reading?
+    @Published var telemetryPick = TelemetryPick()
+    @Published var rulesPick = RulesPick()
+    @Published var skillsPick = SkillsPick()
+    @Published var viewPick = ViewPick()
+    @Published var graphPick = GraphPick()
+    // Stage 4 planning: proposals, and what is chosen in Planning.
+    @Published var proposals: [PlanProposal] = []
+    @Published var targets: [HubFile] = []
+    @Published var texts: [String: String] = [:]
+    @Published var planningPick = PlanningPick()
+    @Published var planningProblem: String?
+    /// True while planningProblem is a failed approve, reject or proposal, which a refresh must leave on screen.
+    var planningProblemHeld = false
+    @Published var stage4 = false
+    var mark: String?, recordsAt = 0.0, reading = false, historyTask: Task<Void, Never>?, fileTask: Task<Void, Never>?
+    /// Pictures use a made-up day and reading.
+    var clock: () -> Date = { Date() }, demoReading: Reading?
+    let files: LocalFiles, mac: String, announce: @MainActor (Message, String) -> Void
+    let connect: (Address) -> any Hub
+    var hub: any Hub
+    var seen: [String: Int]?, busy = false, again = false, loop: Task<Void, Never>?, searchTask: Task<Void, Never>?, saveTask: Task<Void, Never>?
+    var finder: Finder?
+    /// Changes when the address does, so an answer from the old one is ignored.
+    var round = 0
+    /// Which conversation and how many messages `snap` holds.
+    var loaded = ""
+
+    public init(files: LocalFiles, mac: String = ThisMac.name, connect: @escaping (Address) -> any Hub = { HubLink($0) }, announce: @escaping @MainActor (Message, String) -> Void = { _, _ in }) {
+        self.files = files; self.mac = mac; self.connect = connect; self.announce = announce
+        let p = files.load("settings.json", Preferences())
+        prefs = p; drafts = files.load("drafts.json", Drafts()); saved = files.load("downloads.json", []); hub = connect(p.address)
+    }
+    var palette: Palette { .of(prefs.look, macIsDark: dark) }
+    var themeName: String { prefs.look == .system ? "System · macOS \(dark ? "dark" : "light")" : palette.name }
+    var me: String { prefs.name.isEmpty ? ThisMac.person : prefs.name }
+    var online: Bool { link == .online }
+    var unread: Int { snap.threads.reduce(0) { $0 + $1.unread } }
+
+    func savePrefs() { do { try files.save("settings.json", prefs) } catch { say(error.localizedDescription) } }
+    func setLook(_ l: Preferences.Look) { prefs.look = l; savePrefs() }
+    func say(_ t: String) { said = t; Task { try? await Task.sleep(for: .seconds(6)); if said == t { said = nil } } }
+
+    /// Looks for new messages every few seconds while the window's app runs, and less often while HubMachine is away.
+    public func start() {
+        guard loop == nil else { return }
+        loop = Task { [weak self] in
+            while !Task.isCancelled { await self?.refresh(); await self?.lookAtHub(); try? await Task.sleep(for: .seconds(self?.online == true ? 4 : 15)) }
+        }
+    }
+    public func finish() { loop?.cancel(); saveDrafts(); (hub as? HubLink)?.close() }
+}
