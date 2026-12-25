@@ -2,6 +2,17 @@
 
 This is the public edition. It is the same app as the private edition of each version, with the machine and assistant names replaced by HubMachine and Strategist.
 
+## 0.7.0, interact and status
+
+- Messages: react to any message with 👍, 👎 or ❤️, from the bar that appears when you point at it or click the line under it, or from the right-click menu. Reactions are shown below the message with their number, and yours are outlined. Clicking one adds or takes back your own.
+- Messages: Reply answers one message, also your own. A bar above the composer shows who and what is being answered; × or Esc takes it away, and it survives quitting. A reply carries the quoted line, and clicking that goes to the original and outlines it for a moment, loading older messages when needed.
+- Messages: your messages show Sent, Read or Replied, with the time. Point at the line for every exact time.
+- Messages: "Strategist is working…" is shown at the end of the conversation, with what it is doing, while Strategist says so. It ends with Strategist's next message there, after 10 minutes unless another time was given, and while HubMachine is not connected.
+- Messages: the newest message stays in view when the reply bar, the activity line or a reaction takes some of the room.
+- hubvessactl: new commands react, mark-read, activity set and activity clear, and send --reply-to. show also prints quoted lines and reactions, and status prints the store's schema and running activities. Something that is not an id no longer matches a message by the hexadecimal letters in it.
+- Quoting your own message does not change any receipt. Answering the other side's still marks it read and replied.
+- Store: schema 2 adds the tables reactions and activity, and changes nothing that was there. A 0.6.0 helper can still use the store, and either version of the app works with either version of the helper; the new parts need both at 0.7.0.
+
 ## 0.6.0, read and look
 
 - Section titles on every tab no longer start with a blue square. Titles line up with what is in their panel. HUDdy and HUDdy Slate keep their corner marks.

@@ -6,7 +6,7 @@ import HubvessaCore
 extension AppModel {
     var current: Conversation? { snap.threads.first { $0.id == thread } }
     var title: String { current?.title ?? thread.capitalized }
-    var draft: Draft { get { drafts.by[thread] ?? Draft() } set { drafts.by[thread] = newValue.isEmpty && !newValue.decision ? nil : newValue; keepDrafts() } }
+    var draft: Draft { get { drafts.by[thread] ?? Draft() } set { drafts.by[thread] = newValue.isEmpty && !newValue.decision && newValue.replyTo == nil ? nil : newValue; keepDrafts() } }
     var typed: String { get { draft.text } set { guard newValue != draft.text else { return }; draft.text = newValue } }
     var canSend: Bool { sending == nil && !draft.isEmpty }
     /// The messages under the chosen filter, with the one on its way at the end.
@@ -41,6 +41,7 @@ extension AppModel {
                 if let s = a.snapshot { if t == thread { snap = s; loaded = "\(t)|\(q.limit!)" } else { again = true }; notice(s) }
                 if link != .online { link = .online }
                 let w = a.wake.flatMap(Wake.init); if wake != w { wake = w }
+                let now = a.activity ?? [:]; if doing != now { doing = now }
             } catch { guard r == round else { again = true; continue }; link = .offline(error.localizedDescription) }
         } while again && !Task.isCancelled
     }
@@ -50,9 +51,9 @@ extension AppModel {
         if let seen, prefs.notify { for c in s.threads { if let m = c.newest, m.seq > (seen[c.id] ?? 0), m.read == nil { announce(m, c.title) } } }
         seen = last
     }
-    func open(_ t: String) { found = nil; query = ""; guard t != thread else { return }; thread = t; limit = 300; problem = nil; focus = nil; Task { await refresh() } }
+    func open(_ t: String) { found = nil; query = ""; guard t != thread else { return }; thread = t; limit = 300; problem = nil; focus = nil; acting = nil; jumpTask?.cancel(); Task { await refresh() } }
     func reveal(_ m: Message) {
-        found = nil; query = ""; showing = .all
+        found = nil; query = ""; showing = .all; jumpTask?.cancel(); acting = nil
         if thread != m.thread { thread = m.thread; limit = 300; problem = nil }
         Task {
             await refresh()
@@ -89,8 +90,8 @@ extension AppModel {
     func deliver() async {
         guard canSend else { return }
         let t = thread; var d = draft; d.willTry(); drafts.by[t] = d; saveDrafts(); problem = nil; showing = .all
-        var m = Message(id: d.id, thread: t, from: .owner, name: me, body: d.text.trimmingCharacters(in: .whitespacesAndNewlines), decision: d.decision)
-        sending = m
+        var m = Message(id: d.id, thread: t, from: .owner, name: me, body: d.text.trimmingCharacters(in: .whitespacesAndNewlines), replyTo: d.replyTo, decision: d.decision)
+        m.quote = d.quote; sending = m
         do {
             for f in d.files { m.files.append(try await Transfer.send(URL(fileURLWithPath: f.path), id: f.id, over: hub)) }
             var q = Request(.send); q.message = m

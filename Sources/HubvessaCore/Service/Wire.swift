@@ -2,7 +2,7 @@
 import Foundation
 
 public struct Request: Codable, Sendable {
-    public enum Op: String, Codable, Sendable, CaseIterable { case hello, sync, send, put, get, read, flag, search
+    public enum Op: String, Codable, Sendable, CaseIterable { case hello, sync, send, put, get, read, flag, search, react
         /// The hub's read-only requests. None of them changes anything on HubMachine.
         case records, history, list, look, piece, find, telemetry
         /// Stage 4 planning. Listing and proposing never change the hub; only an approval writes, and only the roadmap or a plan.
@@ -10,6 +10,8 @@ public struct Request: Codable, Sendable {
     public var op: Op
     public var rev: Int?, thread: String?, limit: Int?, through: Int?, text: String?
     public var edit: PlanProposal?, message: Message?, id: String?, name: String?, offset: Int?, data: Data?, sha256: String?, pinned: Bool?, decision: Bool?, path: String?, mark: String?
+    /// For react: which one, and whether it should be there afterwards. Without `on` it is toggled.
+    public var emoji: String?, on: Bool?
     public init(_ op: Op) { self.op = op }
 }
 public struct Reply: Codable, Sendable {
@@ -19,6 +21,8 @@ public struct Reply: Codable, Sendable {
     public var mark: String?, records: Records?, entries: [Entry]?, listing: Listing?, look: FileLook?, hits: FileHits?, telemetry: Telemetry?
     /// Whether Strategist is woken by new messages. Helpers before 0.6.0 leave it out, and one that is newer may say something else.
     public var wake: String?
+    /// What Strategist is doing, by conversation, in every answer to sync. Helpers before 0.7.0 leave it out.
+    public var activity: [String: Activity]?
     public init() {}
     public static let name = "hubvessa", version = 1
 }

@@ -17,6 +17,10 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
     public var id: String, seq = 0, thread: String, from: Side, name: String, body: String
     public var sent: Double, stored: Double?, read: Double?, replied: Double?
     public var replyTo: String?, decision = false, pinned = false, cites: [String] = [], files: [Attachment] = []
+    /// Left out when there are none, and by helpers before 0.7.0.
+    public var reactions: [Reaction]?
+    /// What `replyTo` points at, in one line. The store fills it in.
+    public var quote: Quote?
     public init(id: String = UUID().uuidString, thread: String, from: Side, name: String, body: String, sent: Double = Date().timeIntervalSince1970, replyTo: String? = nil, decision: Bool = false, cites: [String] = [], files: [Attachment] = []) {
         self.id = id; self.thread = thread; self.from = from; self.name = name; self.body = body; self.sent = sent; self.replyTo = replyTo; self.decision = decision; self.cites = cites; self.files = files
     }

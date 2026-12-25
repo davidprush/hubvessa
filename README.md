@@ -2,11 +2,11 @@
 
 A native macOS app for texting with Strategist through HubMachine and for looking at the plan, the files and the builds there, without a browser. It runs on any Apple Silicon Mac with macOS 15 or later.
 
-Current version: 0.6.0, build 13.
+Current version: 0.7.0, build 14.
 
 ![Hubvessa, Messages tab in Dark, with made-up messages](docs/screenshots/v060-messages-dark.png)
 
-The screenshots use made-up sample data only. Those that start with `v060-` show 0.6.0, drawn without the desktop behind the window. The others were taken with 0.5.7.
+The screenshots use made-up sample data only. Those that start with `v060-` show 0.6.0, drawn without the desktop behind the window. The others were taken with 0.5.7. The 0.7.0 changes are in Messages: reactions, replies to one message, and the line under your messages.
 
 **HubMachine** is the name used here for the always-on Mac that keeps the messages and the project files, and **Strategist** is the assistant that reads and answers them from a shell there. Both are placeholders; you choose the real address and account in Settings, Connection.
 
@@ -17,6 +17,7 @@ This is stage 4: Messages and Settings work; Roadmap, Today, History, Files, Tel
 - [Features](#features)
 - [Requirements](#requirements)
 - [How it works](#how-it-works)
+- [Reactions, replies and what Strategist is doing](#reactions-replies-and-what-strategist-is-doing)
 - [The read-only hub](#the-read-only-hub)
 - [Screenshots](#screenshots)
 - [Themes](#themes)
@@ -29,7 +30,7 @@ This is stage 4: Messages and Settings work; Roadmap, Today, History, Files, Tel
 
 ## Features
 
-- **Messages** with replies, attachments, decisions, search, and a state for each message.
+- **Messages** with replies, attachments, decisions, search, reactions, replies to one message, and a state for each message.
 - **A read-only hub**: Roadmap, Today, History, Files, Telemetry, Rules and Skills, with checked downloads.
 - **3D view and Graph**, drawn with Metal, of machines, projects and how they relate.
 - **Planning**: propose an edit to a plan. It is written only after you approve it.
@@ -51,12 +52,14 @@ Nothing listens on the network for Hubvessa, the app installs no background serv
 
 Strategist can be woken as soon as a message is stored, by a LaunchAgent named `com.hubvessa.webhook-wake` that is set up on HubMachine separately. `hubvessactl status` has a `wake` line that says whether it is loaded, and the Messages tab shows the same. Without it, messages wait until Strategist looks.
 
-| State | Meaning |
-| --- | --- |
-| sent | on its way from this Mac, not yet confirmed |
-| stored | HubMachine has it |
-| read | Strategist marked it read |
-| replied | Strategist answered it |
+Under each of your messages the app shows how far it has come. Point at it to see every exact time.
+
+| Shown | State in the store | Meaning |
+| --- | --- | --- |
+| Sending… | sent | on its way from this Mac, not yet confirmed |
+| Sent | stored | HubMachine has it |
+| Read | read | Strategist marked it read, with the time |
+| Replied | replied | Strategist answered it, with the time |
 
 If HubMachine can't be reached, the app says why and keeps what you typed, also after quitting.
 
@@ -66,6 +69,16 @@ If HubMachine can't be reached, the app says why and keeps what you typed, also 
 - Code between ``` lines gets a card with its language, Wrap or Scroll, and a button that copies exactly the code. Zsh, Bash, Swift, JSON, Python, Markdown and diffs are coloured.
 - Pictures (PNG, JPEG, HEIC, WebP, GIF, TIFF) are shown three across below the text, with `+N` for the rest. Click one to see it large; zoom by pinching or with ⌘+, ⌘− and ⌘0, use ← and → for the others, and press Save to download it with its SHA-256 checked.
 - ⌘V in Messages attaches a copied picture or files copied in Finder. Copied text is pasted as text.
+
+## Reactions, replies and what Strategist is doing
+
+- Point at a message, or click the line under it, for 👍, 👎, ❤️ and Reply. The same is in the right-click menu. Reactions are shown below the message with their number; yours are outlined, and a click adds or takes back your own.
+- Reply puts a bar with the quoted line above the composer. × or Esc takes it away, and it is kept with what you typed when you quit. Any message in the conversation can be answered, also your own. In the thread, click the quoted line to go to the original, which is outlined for a moment; older messages are loaded when needed.
+- "Strategist is working…" appears at the end of the conversation while Strategist says so. It ends when Strategist stores a message there, and by itself after 10 minutes unless another time was given.
+
+A reaction does not wake Strategist and does not mark a message as read.
+
+## Pictures on this Mac
 
 Each picture is fetched once and kept in `~/Library/Caches/app.hubvessa.Hubvessa/pictures`, 512 MB at most. In memory, small copies take 32 MB at most.
 
@@ -143,7 +156,7 @@ A built app also carries the helper at `Hubvessa.app/Contents/Helpers/hubvessact
 
 ## Set up a desk Mac
 
-1. Download `Hubvessa-0.6.0-public.dmg` and `SHA256SUMS` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
+1. Download `Hubvessa-0.7.0-public.dmg` and `SHA256SUMS` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
 2. In Settings, Connection, choose Find and pick HubMachine, or choose SSH and type a name, address or ssh alias.
 3. Enter the account that keeps the messages, then press Test connection.
 
@@ -156,10 +169,19 @@ If this Mac has never connected to HubMachine under that name, run `ssh account@
 ~/Hubvessa/bin/hubvessactl read ID
 ~/Hubvessa/bin/hubvessactl reply ID "Text"
 printf '%s' "Longer text" | ~/Hubvessa/bin/hubvessactl reply ID - --attach ~/file.md
+~/Hubvessa/bin/hubvessactl mark-read ID                       # or a conversation, such as strategist
+~/Hubvessa/bin/hubvessactl activity set strategist "Text"     # add --ttl 1800 for half an hour
+~/Hubvessa/bin/hubvessactl activity clear strategist
+~/Hubvessa/bin/hubvessactl react ID 👍                         # again to take it back
+~/Hubvessa/bin/hubvessactl send strategist "Text" --reply-to ID
 ~/Hubvessa/bin/hubvessactl help
 ```
 
-Looking at the inbox does not mark anything as read.
+Looking at the inbox does not mark anything as read. `mark-read strategist` marks everything waiting there, also what arrived after the inbox was read; give the id to mark only what was seen.
+
+### The store's form
+
+Version 0.7.0 adds two tables, `reactions` and `activity`, the first time its helper opens a store, and changes nothing that was there. `meta` then holds `schema` 2. Its `version` stays 1, the oldest form whose helpers can still use the store, so a 0.6.0 helper can read and write it if it has to be put back.
 
 ## Build and test
 

@@ -10,9 +10,15 @@ public enum ShellCommands {
           inbox [--json]                    messages not read yet; looking does not mark them
           show [THREAD] [--limit N] [--json] a conversation, oldest first (THREAD: strategist, decisions, daily-plan)
           read ID... | read --all           mark messages as read
+          mark-read THREAD|ID... [--json]   mark a whole conversation, or single messages, as read right away
           reply ID TEXT                     answer a message; also marks it read and replied
           send THREAD TEXT                  start a message without answering one
+               --reply-to ID                quote a message of that conversation, also one of your own
                --attach FILE  --cite LABEL  --decision   (for reply and send; --attach and --cite may repeat)
+          react ID 👍|👎|❤️ [--json]          add a reaction, or take it back when it is there
+          activity set THREAD "TEXT" [--ttl SECONDS] [--json]
+                                            show "Strategist is working…" in the app, for 600 seconds unless --ttl says otherwise
+          activity clear THREAD [--json]    stop showing it; storing a message there as Strategist does that too
           get ATTACHMENT-ID --to FOLDER     copy an attachment out and check its SHA-256
           search WORDS                      plain full-text search
           serve                             answer the Hubvessa app over standard input and output
@@ -22,7 +28,7 @@ public enum ShellCommands {
         """
     /// Returns what to print. Throws a readable error.
     public static func run(_ args: [String], store open: () throws -> MessageStore, input: () -> Data = { FileHandle.standardInput.readDataToEndOfFile() }) throws -> String {
-        var words: [String] = [], attach: [String] = [], cites: [String] = [], side = Side.strategist, json = false, all = false, decision = false, limit = 40, to: String?
+        var words: [String] = [], attach: [String] = [], cites: [String] = [], side = Side.strategist, json = false, all = false, decision = false, limit = 40, to: String?, quoting: String?, ttl = Activity.usual
         var i = 1, plain = false
         func value(_ o: String) throws -> String { i += 1; guard i < args.count else { throw HubError("\(o) needs a value.") }; return args[i] }
         while i < args.count {
@@ -36,6 +42,8 @@ public enum ShellCommands {
                 case "--attach": attach.append(try value(a))
                 case "--cite": cites.append(try value(a))
                 case "--to": to = try value(a)
+                case "--reply-to": quoting = try value(a)
+                case "--ttl": guard let n = Double(try value(a)) else { throw HubError("--ttl needs a number of seconds.") }; ttl = n
                 case "--limit": guard let n = Int(try value(a)), n > 0 else { throw HubError("--limit needs a number.") }; limit = n
                 case "--as": guard let s = Side(rawValue: try value(a)) else { throw HubError("--as takes owner or strategist.") }; side = s
                 default: if a.hasPrefix("--") { throw HubError("Unknown option \(a). Run hubvessactl help.") }; words.append(a)
@@ -48,8 +56,11 @@ public enum ShellCommands {
         let proposals = ProposalStore(s.folder.deletingLastPathComponent()); proposals.recover()
         func body(_ w: ArraySlice<String>) -> String { w.first == "-" ? String(decoding: input(), as: UTF8.self).trimmingCharacters(in: .newlines) : w.joined(separator: " ") }
         func full(_ short: String) throws -> Message {
-            let m = try s.locked { try s.messages("WHERE m.id LIKE ? LIMIT 2", [.text(short.filter { $0.isHexDigit || $0 == "-" } + "%")]) }
-            guard short.count >= 4, let f = m.first else { throw HubError("No message has the id \(short).") }
+            // What inbox and show print may be pasted with its brackets. Anything else that is not an id matches nothing.
+            let id = short.trimmingCharacters(in: CharacterSet(charactersIn: "[] "))
+            guard id.count >= 4, id.allSatisfy({ $0.isASCII && $0.isHexDigit || $0 == "-" }) else { throw HubError("No message has the id \(short).") }
+            let m = try s.locked { try s.messages("WHERE m.id LIKE ? LIMIT 2", [.text(id + "%")]) }
+            guard let f = m.first else { throw HubError("No message has the id \(short).") }
             guard m.count == 1 else { throw HubError("More than one message starts with \(short). Use more of the id.") }
             return f
         }
@@ -59,20 +70,42 @@ public enum ShellCommands {
             let m = try s.add(Message(thread: thread, from: side, name: side == .strategist ? "Strategist" : NSFullUserName(), body: text, replyTo: answering, decision: decision, cites: cites, files: files))
             return json ? try encoded(m) : "stored \(m.id.prefix(8)) in \(m.thread)"
         }
+        guard quoting == nil || verb == "send" else { throw HubError("--reply-to goes with send. Reply already names the message it answers.") }
         switch verb {
         case "init": return "The message store is ready at \(s.folder.path)"
         case "status":
-            let t = try s.snapshot(for: side, thread: nil)
-            return (["store   \(s.folder.path)", "models  none", "helper  \(HelperVersion.current), proposals format \(HelperVersion.format)", "wake    \(Wake.read(s.folder.deletingLastPathComponent()).line)"] + proposals.notices().map { "notice  \($0)" } + t.threads.map { "\($0.id.padding(toLength: 12, withPad: " ", startingAt: 0)) \($0.total) messages, \($0.unread) unread by \(side.rawValue)" }).joined(separator: "\n")
+            let t = try s.snapshot(for: side, thread: nil), now = try s.activity().values.sorted { $0.thread < $1.thread }
+            return (["store   \(s.folder.path)", "models  none", "helper  \(HelperVersion.current), proposals format \(HelperVersion.format)", "schema  \(try s.schema)", "wake    \(Wake.read(s.folder.deletingLastPathComponent()).line)"] + proposals.notices().map { "notice  \($0)" } + t.threads.map { "\($0.id.padding(toLength: 12, withPad: " ", startingAt: 0)) \($0.total) messages, \($0.unread) unread by \(side.rawValue)" } + now.map { "working \($0.thread)\($0.text.isEmpty ? "" : ", \($0.text)"), until \(stamp($0.expires))" }).joined(separator: "\n")
         case "inbox": let m = try s.unread(for: side); return json ? try encoded(m) : m.isEmpty ? "Nothing new." : m.map { text($0, s) }.joined(separator: "\n\n")
         case "show": let m = try s.snapshot(for: side, thread: words.first ?? "strategist", limit: limit).messages; return json ? try encoded(m) : m.isEmpty ? "No messages." : m.map { text($0, s) }.joined(separator: "\n\n")
         case "read":
             guard all != !words.isEmpty else { throw HubError("Give message ids, or --all.") }
             return "marked \(try s.markRead(by: side, ids: try words.map { try full($0).id })) as read"
+        case "mark-read":
+            guard !words.isEmpty else { throw HubError("Give a conversation (strategist, decisions or daily-plan) or message ids.") }
+            let known = Set(try s.snapshot(for: side, thread: nil).threads.map(\.id)), threads = words.filter(known.contains), ids = try words.filter { !known.contains($0) }.map { try full($0).id }
+            var n = 0
+            for t in threads { n += try s.markRead(by: side, thread: t) }
+            if !ids.isEmpty { n += try s.markRead(by: side, ids: ids) }
+            return json ? try encoded(Marked(marked: n, threads: threads, ids: ids)) : "marked \(n) as read"
+        case "react":
+            guard words.count == 2 else { throw HubError("Use: hubvessactl react ID \(Reaction.all.joined(separator: "|"))") }
+            let m = try s.react(try full(words[0]).id, words[1], by: side, name: side == .strategist ? "Strategist" : NSFullUserName())
+            guard !json, let e = Reaction.known(words[1]) else { return try encoded(m) }
+            return m.reacted(side, e) ? "added \(e) to \(m.id.prefix(8))" : "removed \(e) from \(m.id.prefix(8))"
+        case "activity":
+            guard words.count >= 2 else { throw HubError("Use: hubvessactl activity set THREAD \"TEXT\", or hubvessactl activity clear THREAD") }
+            switch words[0] {
+            case "set": let a = try s.setActivity(words[1], body(words.dropFirst(2)), ttl: ttl); return json ? try encoded(a) : "activity set in \(a.thread) until \(stamp(a.expires))"
+            case "clear":
+                guard words.count == 2 else { throw HubError("Use: hubvessactl activity clear THREAD") }
+                let had = try s.clearActivity(words[1]); return json ? try encoded(["cleared": had]) : had ? "activity cleared in \(words[1])" : "There was no activity in \(words[1])."
+            default: throw HubError("activity takes set or clear, not \(words[0]).")
+            }
         case "reply":
             guard let f = words.first else { throw HubError("Give the id of the message to answer.") }
             let m = try full(f); return try store(m.thread, body(words.dropFirst()), answering: m.id)
-        case "send": guard let t = words.first else { throw HubError("Give a conversation: strategist, decisions or daily-plan.") }; return try store(t, body(words.dropFirst()), answering: nil)
+        case "send": guard let t = words.first else { throw HubError("Give a conversation: strategist, decisions or daily-plan.") }; return try store(t, body(words.dropFirst()), answering: quoting.map { try full($0).id })
         case "get":
             guard let id = words.first, let to else { throw HubError("Use: hubvessactl get ATTACHMENT-ID --to FOLDER") }
             guard let a = try s.attachment(id) else { throw HubError("No attachment has the id \(id).") }
@@ -85,10 +118,14 @@ public enum ShellCommands {
         default: throw HubError("Unknown command \(verb). Run hubvessactl help.")
         }
     }
+    private struct Marked: Encodable { let marked: Int, threads: [String], ids: [String] }
+    static func stamp(_ t: Double) -> String { let f = ISO8601DateFormatter(); f.timeZone = .current; return f.string(from: Date(timeIntervalSince1970: t)) }
     static func encoded<T: Encodable>(_ v: T) throws -> String { let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]; return String(decoding: try e.encode(v), as: UTF8.self) }
     static func text(_ m: Message, _ s: MessageStore) -> String {
-        let when = { let f = ISO8601DateFormatter(); f.timeZone = .current; return f.string(from: Date(timeIntervalSince1970: m.sent)) }()
-        var t = "[\(m.id.prefix(8))] \(m.thread) · \(m.name) · \(when) · \(m.delivery.rawValue)\(m.decision ? " · decision" : "")\n\(m.body)"
+        var t = "[\(m.id.prefix(8))] \(m.thread) · \(m.name) · \(stamp(m.sent)) · \(m.delivery.rawValue)\(m.decision ? " · decision" : "")"
+        if let q = m.quote { t += "\nreplying to [\(q.id.prefix(8))] \(q.name): \(q.text)" }
+        t += "\n\(m.body)"
+        if let r = m.reactions { t += "\nreactions " + r.map { "\($0.emoji) \($0.name)" }.joined(separator: ", ") }
         for f in m.files { t += "\nattachment \(f.id)  \(f.name)  \(f.size) bytes  sha256 \(f.sha256)\n  \(s.path(f).path)" }
         return t
     }

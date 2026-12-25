@@ -31,6 +31,9 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     @Published var dialog: Dialog?
     @Published var lightbox: Lightbox?       // the picture shown large, if any
     @Published var wake: Wake?               // whether new messages wake Strategist, as HubMachine last said
+    @Published var doing: [String: Activity] = [:] // what Strategist is doing, by conversation
+    @Published var acting: String?           // the message whose actions stay shown after a click
+    @Published var replyAsked = 0            // goes up when Reply is chosen, so the composer takes the keyboard
     @Published var section = "Appearance"
     @Published var nearby: [String] = []
     @Published var limit = 300
@@ -72,7 +75,7 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     let files: LocalFiles, mac: String, announce: @MainActor (Message, String) -> Void
     let connect: (Address) -> any Hub
     var hub: any Hub
-    var seen: [String: Int]?, busy = false, again = false, loop: Task<Void, Never>?, searchTask: Task<Void, Never>?, saveTask: Task<Void, Never>?
+    var seen: [String: Int]?, busy = false, again = false, loop: Task<Void, Never>?, searchTask: Task<Void, Never>?, saveTask: Task<Void, Never>?, jumpTask: Task<Void, Never>?
     var finder: Finder?
     /// Changes when the address does, so an answer from the old one is ignored.
     var round = 0

@@ -6,9 +6,11 @@ public struct Draft: Codable, Equatable, Sendable {
     public var id = UUID().uuidString, text = "", files: [File] = [], decision = false
     /// What was last tried under this id. An unchanged retry keeps the id, so it can never be stored twice.
     public var tried: String?
+    /// The message being answered, and its one line, so the bar above the composer reads the same after quitting.
+    public var replyTo: String?, quote: Quote?
     public init(text: String = "") { self.text = text }
     public var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && files.isEmpty }
-    var mark: String { "\(decision)|\(files.map(\.id).joined(separator: ","))|\(text)" }
+    var mark: String { (replyTo.map { "re:\($0)|" } ?? "") + "\(decision)|\(files.map(\.id).joined(separator: ","))|\(text)" }
     public mutating func willTry() { if let tried, tried != mark { id = UUID().uuidString; for i in files.indices { files[i].id = UUID().uuidString } }; tried = mark }
 }
 public struct Drafts: Codable, Equatable, Sendable {

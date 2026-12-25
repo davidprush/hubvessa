@@ -49,13 +49,14 @@ struct MessagesTab: View {
             let side = max(300, (g.size.width - 12) * 0.345)
             HStack(spacing: 12) {
                 Panel(m.found == nil ? m.title.uppercased() : "SEARCH", m.found.map { "\($0.count) found" } ?? "conversation", fill: true) {
-                    if let f = m.found { Found(m: m, found: f) } else { Timeline(m: m, width: g.size.width - side - 34); Composer(m: m) }
+                    if let f = m.found { Found(m: m, found: f) } else { Timeline(m: m, width: g.size.width - side - 34); if let a = m.working { ActivityRow(activity: a) }; Composer(m: m) }
                 }
                 ThreadDetails(m: m).frame(width: side)
             }
         }
     }
 }
+private struct Extent: Equatable { let room, whole: CGFloat, end: Bool }
 struct Timeline: View {
     @Environment(\.pal) private var p
     @ObservedObject var m: AppModel
@@ -82,7 +83,11 @@ struct Timeline: View {
                     }.frame(maxWidth: .infinity).padding(.bottom, 2)
                 }
                 .defaultScrollAnchor(.bottom)
-                .onChange(of: list.last?.id) { _, new in if let new { go(r, new, .bottom) { m.shown.last?.id == new } } }
+                // At the end stays at the end when the reply bar, the activity line or a reaction takes some of the room.
+                .onScrollGeometryChange(for: Extent.self) { Extent(room: $0.containerSize.height, whole: $0.contentSize.height, end: $0.visibleRect.maxY >= $0.contentSize.height - 4) } action: { a, b in
+                    if a.end, a.room != b.room || m.focus == nil && a.whole != b.whole, let id = m.shown.last?.id { Task { r.scrollTo(id, anchor: .bottom) } } // once this layout is done
+                }
+                .onChange(of: list.last?.id) { _, new in if let new { let f = m.focus; go(r, new, .bottom) { m.shown.last?.id == new && m.focus == f } } }
                 .onChange(of: m.focus) { _, id in if let id { go(r, id, .center) { m.focus == id } } }
             }.frame(maxHeight: .infinity)
         }
@@ -96,14 +101,16 @@ struct Timeline: View {
 struct Bubble: View {
     @Environment(\.pal) private var p
     @ObservedObject var m: AppModel
+    @State private var over = false
     let x: Message, width: CGFloat
     var body: some View {
-        let mine = x.from == .owner, away = x.id == m.sending?.id, blue = mine && p.native, ink = blue ? Color.white : p.tx, tag = blue ? Color.white : p.cy
+        let mine = x.from == .owner, acts = (over || m.acting == x.id) && x.id != m.sending?.id, counts = ReactionCount.of(x), away = x.id == m.sending?.id, blue = mine && p.native, ink = blue ? Color.white : p.tx, tag = blue ? Color.white : p.cy
         let pictures = x.files.filter(\.isPicture), others = x.files.filter { !$0.isPicture }, gap = width * (!pictures.isEmpty || MarkdownCache.document(id: x.id, body: x.body).wide ? 0.12 : 0.22)
         HStack(spacing: 0) {
             if mine { Spacer(minLength: gap) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
                 VStack(alignment: .leading, spacing: 5) {
+                    if let q = m.quote(of: x) { QuoteHeader(quote: q, ink: BubbleInk(p, mine: mine)) { m.jump(to: q.id) } }
                     if !x.body.isEmpty { MessageBody(id: x.id, text: x.body, mine: mine).equatable() }
                     if !pictures.isEmpty { GalleryStrip(m: m, files: pictures, width: width - gap - 22) }
                     if !x.cites.isEmpty { Wrap(gap: 3) { ForEach(Array(x.cites.enumerated()), id: \.offset) { _, c in Text(c).font(p.label(10.5, .semibold)).foregroundStyle(tag).padding(.horizontal, 5).padding(.vertical, 1).overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(tag.opacity(0.55), lineWidth: p.native ? 0.75 : 1)) } } }
@@ -115,18 +122,30 @@ struct Bubble: View {
                     }
                 }
                 .padding(.horizontal, 11).padding(.vertical, 7)
-                .background(shape(mine).fill(mine ? p.sel : p.theirs)).overlay(shape(mine).strokeBorder(m.focus == x.id ? (p.native ? p.tx : p.ac) : p.native ? .clear : mine ? p.bs : p.bd, lineWidth: 1))
-                Text("\(x.name) · \(When.time(x.sent))\(mine ? " · \(x.delivery.rawValue)" : "")\(x.decision ? " · decision" : "")").font(p.label(10.5)).foregroundStyle(p.mu)
+                .background(shape(mine).fill(mine ? p.sel : p.theirs)).overlay(shape(mine).strokeBorder(m.focus == x.id ? (p.native ? p.tx : p.ac) : p.native ? .clear : mine ? p.bs : p.bd, lineWidth: m.focus == x.id ? 2 : 1).animation(.easeOut(duration: 0.3), value: m.focus))
+                if !counts.isEmpty { ReactionPills(counts: counts) { m.react(x, $0) }.disabled(away).padding(.top, 2) }
+                // This line always has the bar's height, so nothing moves when the pointer comes or goes.
+                HStack(spacing: 8) {
+                    if mine, acts { bar }
+                    MetaLine(x: x, away: away).onTapGesture { m.acting = m.acting == x.id ? nil : x.id }
+                    if !mine, acts { bar }
+                }.frame(height: 20)
             }
             if !mine { Spacer(minLength: gap) }
         }
+        .contentShape(Rectangle()).onHover { over = $0 }
         .contextMenu {
+            Button("Reply") { m.reply(to: x) }.disabled(away || m.sending != nil)
+            ForEach(Reaction.all, id: \.self) { e in Button(x.reacted(.owner, e) ? "Take back \(e)" : "React with \(e)") { m.react(x, e) }.disabled(away) }
+            Divider()
             Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(x.body, forType: .string) }
             Button(x.pinned ? "Unpin" : "Pin") { m.pin(x) }.disabled(away)
             Button(x.decision ? "Not a decision" : "Mark as decision") { m.decide(x) }.disabled(away)
         }
         .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Reply") { m.reply(to: x) }
     }
+    private var bar: some View { ActionBar(x: x, react: { m.react(x, $0) }, reply: { m.reply(to: x) }) }
     func shape(_ mine: Bool) -> UnevenRoundedRectangle { { let r: CGFloat = p.native ? 15 : 12, s: CGFloat = p.native ? 5 : 4; return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: mine ? r : s, bottomTrailingRadius: mine ? s : r, topTrailingRadius: r, style: .continuous) }() }
 }
 struct Composer: View {
@@ -149,10 +168,13 @@ struct Composer: View {
                     ForEach(m.draft.files) { f in chip(f.name) { m.draft.files.removeAll { $0.id == f.id }; m.clearPasted() } }
                 }
             }
+            ReplyBar(m: m)
             HStack(spacing: 8) {
                 Pick("＋", label: "More") { Button("Attach files…") { m.chooseFiles() }; Button(m.draft.decision ? "Send as a normal message" : "Send as a decision") { m.draft.decision.toggle() } }.disabled(m.sending != nil)
                 TextField("", text: Binding(get: { m.typed }, set: { m.typed = $0 }), prompt: Text("Message \(m.title)…").foregroundStyle(p.mu), axis: .vertical).lineLimit(1...5)
-                    .textFieldStyle(.plain).font(.ui(12.5)).foregroundStyle(p.tx).focused($typing).onSubmit { m.send(); typing = true }.disabled(m.sending != nil).accessibilityLabel("Message")
+                    .textFieldStyle(.plain).font(.ui(12.5)).foregroundStyle(p.tx).focused($typing).onSubmit { m.send(); typing = true }
+                    .onKeyPress(.escape) { guard m.draft.replyTo != nil, m.sending == nil else { return .ignored }; m.cancelReply(); return .handled }
+                    .onChange(of: m.replyAsked) { typing = true }.disabled(m.sending != nil).accessibilityLabel("Message")
                     .padding(.horizontal, 10).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: p.native ? 7 : 5).fill(p.field)).overlay(RoundedRectangle(cornerRadius: p.native ? 7 : 5).strokeBorder(p.native ? p.bd : p.bs, lineWidth: p.hair))
                 Btn("Attach") { m.chooseFiles() }.disabled(m.sending != nil)
                 Btn(m.sending == nil ? "Send" : "Sending…", .primary) { m.send() }.disabled(!m.canSend)

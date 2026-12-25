@@ -2,7 +2,8 @@
 import Foundation
 
 public final class MessageStore: @unchecked Sendable {
-    public static let version = 1, fileLimit = 100 << 20
+    /// `version` is the form of the tables. `oldest` is the oldest form whose helpers can still use this store: 2 only adds tables, so 0.6.0 reads and writes it as before.
+    public static let version = 2, oldest = 1, fileLimit = 100 << 20
     public let folder: URL
     let lock = NSRecursiveLock()
     let sql: SQL
@@ -23,21 +24,32 @@ public final class MessageStore: @unchecked Sendable {
             try sql.run("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value INTEGER NOT NULL)")
             let v = try sql.query("SELECT value FROM meta WHERE key='version'") { $0.int(0) }.first
             if let v, v > Self.version { throw HubError("This message store was made by a newer Hubvessa. Update hubvessactl on HubMachine.") }
-            guard v == nil else { return }
-            try sql.run("CREATE TABLE threads(id TEXT PRIMARY KEY, title TEXT NOT NULL, place INTEGER NOT NULL)")
-            try sql.run("""
-                CREATE TABLE messages(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, thread TEXT NOT NULL REFERENCES threads(id), side TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL,
-                sent REAL NOT NULL, stored REAL NOT NULL, read REAL, replied REAL, reply_to TEXT, decision INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, cites TEXT NOT NULL DEFAULT '[]')
-                """)
-            try sql.run("CREATE INDEX by_thread ON messages(thread, seq)")
-            try sql.run("CREATE TABLE attachments(id TEXT PRIMARY KEY, message TEXT, place INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL, added REAL NOT NULL)")
-            try sql.run("CREATE INDEX by_message ON attachments(message)")
-            try sql.run("CREATE VIRTUAL TABLE words USING fts5(id UNINDEXED, body)")
-            for (i, t) in [("strategist", "Strategist"), ("decisions", "Decisions"), ("daily-plan", "Daily plan")].enumerated() { try sql.run("INSERT INTO threads VALUES(?,?,?)", [.text(t.0), .text(t.1), .int(i)]) }
-            try sql.run("INSERT INTO meta VALUES('version',?),('rev',1)", [.int(Self.version)])
+            if v == nil { try create() }
+            // Version 2, from 0.7.0. Nothing that was there is changed.
+            guard try schema < 2 else { return }
+            try sql.run("CREATE TABLE IF NOT EXISTS reactions(message TEXT NOT NULL, side TEXT NOT NULL, name TEXT NOT NULL, emoji TEXT NOT NULL, added REAL NOT NULL, PRIMARY KEY(message, side, emoji))")
+            try sql.run("CREATE TABLE IF NOT EXISTS activity(thread TEXT PRIMARY KEY, text TEXT NOT NULL, updated REAL NOT NULL, expires REAL NOT NULL)")
+            try sql.run("INSERT OR REPLACE INTO meta VALUES('schema',2)")
         }
         try clean()
     }
+    /// The tables of version 1.
+    private func create() throws {
+        try sql.run("CREATE TABLE threads(id TEXT PRIMARY KEY, title TEXT NOT NULL, place INTEGER NOT NULL)")
+        try sql.run("""
+            CREATE TABLE messages(seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, thread TEXT NOT NULL REFERENCES threads(id), side TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL,
+            sent REAL NOT NULL, stored REAL NOT NULL, read REAL, replied REAL, reply_to TEXT, decision INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0, cites TEXT NOT NULL DEFAULT '[]')
+            """)
+        try sql.run("CREATE INDEX by_thread ON messages(thread, seq)")
+        try sql.run("CREATE TABLE attachments(id TEXT PRIMARY KEY, message TEXT, place INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL, added REAL NOT NULL)")
+        try sql.run("CREATE INDEX by_message ON attachments(message)")
+        try sql.run("CREATE VIRTUAL TABLE words USING fts5(id UNINDEXED, body)")
+        for (i, t) in [("strategist", "Strategist"), ("decisions", "Decisions"), ("daily-plan", "Daily plan")].enumerated() { try sql.run("INSERT INTO threads VALUES(?,?,?)", [.text(t.0), .text(t.1), .int(i)]) }
+        try sql.run("INSERT INTO meta VALUES('version',?),('rev',1)", [.int(Self.oldest)])
+    }
+    /// The form of the tables in this file. Stores from before 0.7.0 do not say, and are 1.
+    public var schema: Int { get throws { try locked { try sql.query("SELECT value FROM meta WHERE key='schema'") { $0.int(0) }.first ?? 1 } } }
+    func check(_ thread: String) throws { guard !(try sql.query("SELECT 1 FROM threads WHERE id=?", [.text(thread)]) { _ in }).isEmpty else { throw HubError("There is no conversation called \(thread).") } }
     func locked<T>(_ f: () throws -> T) rethrows -> T { lock.lock(); defer { lock.unlock() }; return try f() }
     func changed() throws { try sql.run("UPDATE meta SET value=value+1 WHERE key='rev'") }
     /// Goes up with every change, so a reader can tell cheaply whether anything is new.
@@ -52,7 +64,7 @@ public final class MessageStore: @unchecked Sendable {
             guard UUID(uuidString: m.id) != nil else { throw HubError("The message id is not valid.") }
             guard !m.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !m.files.isEmpty else { throw HubError("The message is empty.") }
             guard m.body.utf8.count <= 200_000 else { throw HubError("The message is too long. Attach it as a file instead.") }
-            guard !(try sql.query("SELECT 1 FROM threads WHERE id=?", [.text(m.thread)]) { _ in }).isEmpty else { throw HubError("There is no conversation called \(m.thread).") }
+            try check(m.thread)
             let t = now()
             try sql.together {
                 let cites = String(decoding: try JSONEncoder().encode(m.cites), as: UTF8.self)
@@ -66,10 +78,11 @@ public final class MessageStore: @unchecked Sendable {
                 }
                 try sql.run("INSERT INTO words VALUES(?,?)", [.text(m.id), .text(words)])
                 if let r = m.replyTo {
-                    // The answered message is replied to. So are earlier ones the replier had already read.
-                    guard let o = try find(r), o.thread == m.thread, o.from == m.from.other else { throw HubError("The message being answered is not in this conversation.") }
-                    try sql.run("UPDATE messages SET read=COALESCE(read,?), replied=COALESCE(replied,?) WHERE thread=? AND side=? AND (id=? OR (seq<? AND read IS NOT NULL))", [.real(t), .real(t), .text(m.thread), .text(o.from.rawValue), .text(r), .int(o.seq)])
+                    guard let o = try find(r), o.thread == m.thread else { throw HubError("The message being answered is not in this conversation.") }
+                    // The answered message is replied to. So are earlier ones the replier had already read. Quoting one's own message answers nothing.
+                    if o.from == m.from.other { try sql.run("UPDATE messages SET read=COALESCE(read,?), replied=COALESCE(replied,?) WHERE thread=? AND side=? AND (id=? OR (seq<? AND read IS NOT NULL))", [.real(t), .real(t), .text(m.thread), .text(o.from.rawValue), .text(r), .int(o.seq)]) }
                 }
+                if m.from == .strategist { try endActivity(m.thread) }
                 try changed()
             }
             return try find(m.id)!
@@ -107,7 +120,7 @@ public final class MessageStore: @unchecked Sendable {
             m.cites = (try? JSONDecoder().decode([String].self, from: Data(r.text(13).utf8))) ?? []
             return m
         }
-        for i in out.indices { out[i].files = try sql.query("SELECT id,name,size,sha256 FROM attachments WHERE message=? ORDER BY place", [.text(out[i].id)]) { Attachment(id: $0.text(0), name: $0.text(1), size: $0.int(2), sha256: $0.text(3)) } }
+        for i in out.indices { out[i].files = try sql.query("SELECT id,name,size,sha256 FROM attachments WHERE message=? ORDER BY place", [.text(out[i].id)]) { Attachment(id: $0.text(0), name: $0.text(1), size: $0.int(2), sha256: $0.text(3)) }; out[i].reactions = try reactions(out[i].id); if let r = out[i].replyTo { out[i].quote = try quote(r) } }
         return out
     }
     public func find(_ id: String) throws -> Message? { try locked { try messages("WHERE m.id=?", [.text(id)]).first } }

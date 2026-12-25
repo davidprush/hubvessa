@@ -16,7 +16,7 @@ public struct Service: Sendable {
             case .hello: r.app = Reply.name; r.protocolVersion = Reply.version; r.host = ThisMac.name; r.stage4 = true; r.rev = try store.rev
             case .sync:
                 if let s = Reading.swapNow() { SwapLog(hub.base).note(s.used, at: Date().timeIntervalSince1970) }
-                r.rev = try store.rev; r.wake = wake.now().rawValue
+                r.rev = try store.rev; r.wake = wake.now().rawValue; r.activity = try store.activity()
                 if q.rev != r.rev { r.snapshot = try store.snapshot(for: side, thread: q.thread, limit: q.limit ?? 300); r.rev = r.snapshot!.rev }
             case .send:
                 guard var m = q.message else { throw HubError("There was no message to store.") }
@@ -25,6 +25,7 @@ public struct Service: Sendable {
             case .get: r.data = try store.piece(q.id ?? "", offset: q.offset ?? 0, length: q.limit ?? 1 << 19)
             case .read: r.count = try store.markRead(by: side, thread: q.thread, through: q.through)
             case .flag: try store.flag(q.id ?? "", pinned: q.pinned, decision: q.decision)
+            case .react: r.message = try store.react(q.id ?? "", q.emoji ?? "", by: side, name: q.name ?? (side == .owner ? ThisMac.person : "Strategist"), on: q.on)
             case .search: r.found = try store.search(q.text ?? "")
             case .records: let a = try Records.read(hub, store); r.mark = a.mark; if r.mark != q.mark { r.records = a }
             case .history: r.entries = try Entry.find(q.text ?? "", hub, store)
