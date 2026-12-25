@@ -5,21 +5,22 @@ cd "$(dirname "$0")/.."
 root="$PWD"
 [[ "$(uname -m)" == arm64 ]] || { echo "Build this on an Apple Silicon Mac." >&2; exit 1; }
 
-# Source paths are replaced so nothing about the building Mac ends up in the app. Two jobs keep memory use low.
-flags=(-c release --arch arm64 -j 2 -Xswiftc -file-prefix-map -Xswiftc "$root=/hubvessa" -Xswiftc -gnone)
+# Source paths are replaced so nothing about the building Mac ends up in the app. Four jobs keep memory use low.
+flags=(-c release --arch arm64 -j 4 -Xswiftc -file-prefix-map -Xswiftc "$root=/hubvessa" -Xswiftc -gnone)
 swift build $flags --product Hubvessa
 swift build $flags --product hubvessactl
 bin="$(swift build $flags --show-bin-path)"
 
 app="dist/Hubvessa.app"
 rm -rf dist
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources/Licenses"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
 cp "$bin/Hubvessa" "$app/Contents/MacOS/Hubvessa"
 cp "$bin/hubvessactl" "$app/Contents/Helpers/hubvessactl"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
-cp LICENSE NOTICE.md "$app/Contents/Resources/Licenses/"
+cp LICENSE NOTICE "$app/Contents/Resources/"
+cp -R LICENSES "$app/Contents/Resources/LICENSES"
 cp README.md "$app/Contents/Resources/README.md"
 span="libswiftCompatibilitySpan.dylib"
 for exe in "$app/Contents/MacOS/Hubvessa" "$app/Contents/Helpers/hubvessactl"; do
@@ -47,7 +48,8 @@ codesign --verify --deep --strict --verbose=2 "$app"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 cp -R "$app" "$stage/"
-cp README.md LICENSE NOTICE.md "$stage/"
+cp README.md LICENSE NOTICE "$stage/"
+cp -R LICENSES "$stage/LICENSES"
 ln -s /Applications "$stage/Applications"
 hdiutil create -volname Hubvessa -srcfolder "$stage" -fs HFS+ -format UDZO -ov dist/Hubvessa.dmg
 hdiutil verify dist/Hubvessa.dmg

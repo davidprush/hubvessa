@@ -29,6 +29,8 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     @Published var said: String?             // a short confirmation in the status bar
     @Published var fetching: Set<String> = []
     @Published var dialog: Dialog?
+    @Published var lightbox: Lightbox?       // the picture shown large, if any
+    @Published var wake: Wake?               // whether new messages wake Strategist, as HubMachine last said
     @Published var section = "Appearance"
     @Published var nearby: [String] = []
     @Published var limit = 300
@@ -66,6 +68,7 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     var mark: String?, recordsAt = 0.0, reading = false, historyTask: Task<Void, Never>?, fileTask: Task<Void, Never>?
     /// Pictures use a made-up day and reading.
     var clock: () -> Date = { Date() }, demoReading: Reading?
+    private(set) lazy var shelf = ImageShelf(files.pictures) { [unowned self] in hub }
     let files: LocalFiles, mac: String, announce: @MainActor (Message, String) -> Void
     let connect: (Address) -> any Hub
     var hub: any Hub
@@ -94,6 +97,7 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     /// Looks for new messages every few seconds while the window's app runs, and less often while HubMachine is away.
     public func start() {
         guard loop == nil else { return }
+        clearPasted()
         loop = Task { [weak self] in
             while !Task.isCancelled { await self?.refresh(); await self?.lookAtHub(); try? await Task.sleep(for: .seconds(self?.online == true ? 4 : 15)) }
         }

@@ -25,6 +25,7 @@ public struct RootView: View {
             StatusBar(m: m)
         }
         .background(Backing(surface: .window)).background(WindowLook(dark: p.dark))
+        .overlay { if let b = m.lightbox { LightboxView(m: m, box: b) } }
         .overlay { if let d = m.dialog { DialogView(m: m, d: d) } }
         .environment(\.pal, p).foregroundStyle(p.tx).tint(p.ac).environment(\.colorScheme, p.dark ? .dark : .light).environment(\.awake, lights)
     }
@@ -128,6 +129,7 @@ public struct HubvessaCommands: Commands {
         CommandMenu("Messages") {
             Button("Show Messages") { m.tab = .messages }.keyboardShortcut("1")
             Button("Attach Files…") { m.tab = .messages; m.chooseFiles() }.keyboardShortcut("a", modifiers: [.command, .shift])
+            Button("Attach from Clipboard") { m.tab = .messages; m.paste() }
             Button("Mark Read") { m.markRead() }.keyboardShortcut("u", modifiers: [.command, .shift])
             Divider()
             Button("Show Downloads") { m.showDownloads() }

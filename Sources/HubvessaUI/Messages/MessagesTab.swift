@@ -71,19 +71,26 @@ struct Timeline: View {
         } else {
             ScrollViewReader { r in
                 ScrollView {
-                    VStack(spacing: 7) {
+                    LazyVStack(spacing: 7) { // only what is near the window is built
                         if m.hasEarlier { Btn("Show earlier messages") { m.showEarlier() } }
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, x in
-                            if i == 0 || When.day(list[i - 1].sent) != When.day(x.sent) { Text(When.day(x.sent)).font(p.label(10.5, .semibold)).kerning(p.kern(0.4)).foregroundStyle(p.mu).padding(.vertical, 1) }
-                            Bubble(m: m, x: x, width: width).id(x.id)
+                            VStack(spacing: 7) {
+                                if i == 0 || When.day(list[i - 1].sent) != When.day(x.sent) { Text(When.day(x.sent)).font(p.label(10.5, .semibold)).kerning(p.kern(0.4)).foregroundStyle(p.mu).padding(.vertical, 1) }
+                                Bubble(m: m, x: x, width: width)
+                            }.id(x.id)
                         }
                     }.frame(maxWidth: .infinity).padding(.bottom, 2)
                 }
                 .defaultScrollAnchor(.bottom)
-                .onChange(of: list.last?.id) { _, new in if let new { withAnimation { r.scrollTo(new, anchor: .bottom) } } }
-                .onChange(of: m.focus) { _, id in if let id { withAnimation { r.scrollTo(id, anchor: .center) } } }
+                .onChange(of: list.last?.id) { _, new in if let new { go(r, new, .bottom) { m.shown.last?.id == new } } }
+                .onChange(of: m.focus) { _, id in if let id { go(r, id, .center) { m.focus == id } } }
             }.frame(maxHeight: .infinity)
         }
+    }
+    /// Rows that were never drawn have a guessed height, so the place is corrected once they are.
+    private func go(_ r: ScrollViewProxy, _ id: String, _ a: UnitPoint, still: @escaping @MainActor () -> Bool) {
+        r.scrollTo(id, anchor: a)
+        Task { for _ in 0..<2 { try? await Task.sleep(for: .milliseconds(380)); if still() { r.scrollTo(id, anchor: a) } } }
     }
 }
 struct Bubble: View {
@@ -92,13 +99,15 @@ struct Bubble: View {
     let x: Message, width: CGFloat
     var body: some View {
         let mine = x.from == .owner, away = x.id == m.sending?.id, blue = mine && p.native, ink = blue ? Color.white : p.tx, tag = blue ? Color.white : p.cy
+        let pictures = x.files.filter(\.isPicture), others = x.files.filter { !$0.isPicture }, gap = width * (!pictures.isEmpty || MarkdownCache.document(id: x.id, body: x.body).wide ? 0.12 : 0.22)
         HStack(spacing: 0) {
-            if mine { Spacer(minLength: width * 0.22) }
+            if mine { Spacer(minLength: gap) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
                 VStack(alignment: .leading, spacing: 5) {
-                    if !x.body.isEmpty { Text(x.body).font(.ui(13)).lineSpacing(2).foregroundStyle(ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
+                    if !x.body.isEmpty { MessageBody(id: x.id, text: x.body, mine: mine).equatable() }
+                    if !pictures.isEmpty { GalleryStrip(m: m, files: pictures, width: width - gap - 22) }
                     if !x.cites.isEmpty { Wrap(gap: 3) { ForEach(Array(x.cites.enumerated()), id: \.offset) { _, c in Text(c).font(p.label(10.5, .semibold)).foregroundStyle(tag).padding(.horizontal, 5).padding(.vertical, 1).overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(tag.opacity(0.55), lineWidth: p.native ? 0.75 : 1)) } } }
-                    ForEach(x.files) { f in
+                    ForEach(others) { f in
                         HStack(spacing: 8) {
                             Text(f.kind).font(p.label(12.5)).foregroundStyle(tag); Text("\(f.name) · \(When.size(f.size))").font(.ui(13)).foregroundStyle(ink).lineLimit(1).truncationMode(.middle)
                             Btn(m.fetching.contains(f.id) ? "Saving…" : "Download") { m.download(f) }.disabled(m.fetching.contains(f.id) || away)
@@ -109,7 +118,7 @@ struct Bubble: View {
                 .background(shape(mine).fill(mine ? p.sel : p.theirs)).overlay(shape(mine).strokeBorder(m.focus == x.id ? (p.native ? p.tx : p.ac) : p.native ? .clear : mine ? p.bs : p.bd, lineWidth: 1))
                 Text("\(x.name) · \(When.time(x.sent))\(mine ? " · \(x.delivery.rawValue)" : "")\(x.decision ? " · decision" : "")").font(p.label(10.5)).foregroundStyle(p.mu)
             }
-            if !mine { Spacer(minLength: width * 0.22) }
+            if !mine { Spacer(minLength: gap) }
         }
         .contextMenu {
             Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(x.body, forType: .string) }
@@ -137,7 +146,7 @@ struct Composer: View {
             if !m.draft.files.isEmpty || m.draft.decision {
                 Wrap {
                     if m.draft.decision { chip("decision") { m.draft.decision = false } }
-                    ForEach(m.draft.files) { f in chip(f.name) { m.draft.files.removeAll { $0.id == f.id } } }
+                    ForEach(m.draft.files) { f in chip(f.name) { m.draft.files.removeAll { $0.id == f.id }; m.clearPasted() } }
                 }
             }
             HStack(spacing: 8) {
@@ -149,6 +158,7 @@ struct Composer: View {
                 Btn(m.sending == nil ? "Send" : "Sending…", .primary) { m.send() }.disabled(!m.canSend)
             }
         }
+        .background(PasteCatcher { m.dialog == nil && m.lightbox == nil && m.paste() })
         .dropDestination(for: URL.self) { u, _ in m.attach(u); return true }
     }
     func chip(_ t: String, _ remove: @escaping () -> Void) -> some View {
@@ -183,8 +193,9 @@ struct ThreadDetails: View {
                 VStack(spacing: 0) { Pair("With", "Strategist"); Pair("Messages today", "\(m.today)"); Pair("Attachments", "\(m.threadFiles.count)"); Pair("Stored on", "HubMachine"); Pair("Search", "full-text") }
             }
             Panel("HOW A REPLY ARRIVES") {
-                Para("1. You send from any desk Mac.\n2. HubMachine stores the message.\n3. Strategist reads it and writes a reply.\n4. The reply appears in this thread.")
-                Para("Open choice: how soon Strategist looks for new messages. Nothing wakes it yet.", .warn)
+                Para("1. You send from any desk Mac.\n2. HubMachine stores the message.\n\(m.wakeStep)\n4. Strategist reads it and writes a reply.\n5. The reply appears in this thread.")
+                let w = m.wakeNote
+                HStack(alignment: .firstTextBaseline, spacing: 6) { Dot(w.tone); Para(w.text, w.tone) }.padding(.top, 2)
             }
             Panel("ATTACHMENTS · \(m.threadFiles.count)", fill: true) {
                 if m.threadFiles.isEmpty { Para("Files sent in this conversation are listed here.") }

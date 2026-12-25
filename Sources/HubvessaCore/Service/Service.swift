@@ -3,8 +3,11 @@ import Foundation
 
 public struct Service: Sendable {
     public let store: MessageStore, side: Side, hub: HubFolder
-    let gauge: @Sendable (HubFolder) -> Telemetry
-    public init(_ store: MessageStore, as side: Side = .owner, hub: HubFolder? = nil, gauge: @escaping @Sendable (HubFolder) -> Telemetry = Telemetry.read) { self.store = store; self.side = side; self.hub = hub ?? HubFolder(store.folder.deletingLastPathComponent()); self.gauge = gauge }
+    let gauge: @Sendable (HubFolder) -> Telemetry, wake: WakeWatch
+    public init(_ store: MessageStore, as side: Side = .owner, hub: HubFolder? = nil, gauge: @escaping @Sendable (HubFolder) -> Telemetry = Telemetry.read, wake: (@Sendable () -> Wake)? = nil) {
+        self.store = store; self.side = side; self.hub = hub ?? HubFolder(store.folder.deletingLastPathComponent()); self.gauge = gauge
+        let base = store.folder.deletingLastPathComponent(); self.wake = WakeWatch(wake ?? { Wake.read(base) })
+    }
 
     public func answer(_ q: Request) -> Reply {
         var r = Reply()
@@ -13,7 +16,7 @@ public struct Service: Sendable {
             case .hello: r.app = Reply.name; r.protocolVersion = Reply.version; r.host = ThisMac.name; r.stage4 = true; r.rev = try store.rev
             case .sync:
                 if let s = Reading.swapNow() { SwapLog(hub.base).note(s.used, at: Date().timeIntervalSince1970) }
-                r.rev = try store.rev
+                r.rev = try store.rev; r.wake = wake.now().rawValue
                 if q.rev != r.rev { r.snapshot = try store.snapshot(for: side, thread: q.thread, limit: q.limit ?? 300); r.rev = r.snapshot!.rev }
             case .send:
                 guard var m = q.message else { throw HubError("There was no message to store.") }

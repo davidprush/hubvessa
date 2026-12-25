@@ -1,0 +1,8 @@
+Hubvessa
+Copyright 2026 Hubvessa contributors
+
+Hubvessa is MIT licensed. See LICENSE.
+
+The window parts and the HUDdy and HUDdy Slate colours follow Portora, which is also MIT licensed (Copyright 2026 Portora contributors). Its licence is in LICENSES/Portora-MIT.txt.
+
+Hubvessa has no third-party packages. It uses only what comes with macOS, including SQLite (public domain) and OpenSSH. No package, model, web view or font is bundled. Markdown, code colouring and the picture viewer are Hubvessa's own code on Apple's frameworks. See LICENSES/README.md.

@@ -2,11 +2,11 @@
 
 A native macOS app for texting with Strategist through HubMachine and for looking at the plan, the files and the builds there, without a browser. It runs on any Apple Silicon Mac with macOS 15 or later.
 
-Current version: 0.5.7, build 12 (prerelease).
+Current version: 0.6.0, build 13.
 
-![Hubvessa, Messages tab in Dark, with made-up messages](docs/screenshots/dark-01-messages.png)
+![Hubvessa, Messages tab in Dark, with made-up messages](docs/screenshots/v060-messages-dark.png)
 
-The screenshots use made-up sample data only.
+The screenshots use made-up sample data only. Those that start with `v060-` show 0.6.0, drawn without the desktop behind the window. The others were taken with 0.5.7.
 
 **HubMachine** is the name used here for the always-on Mac that keeps the messages and the project files, and **Strategist** is the assistant that reads and answers them from a shell there. Both are placeholders; you choose the real address and account in Settings, Connection.
 
@@ -47,7 +47,9 @@ Two Macs with Apple Silicon and macOS 15 or later: one that stays on and keeps t
 3. Strategist reads and answers with the same `hubvessactl` from a shell on HubMachine.
 4. The app looks for changes every 4 seconds and shows them in the thread.
 
-Nothing listens on the network for Hubvessa, no background service is installed, and no model runs on HubMachine. Nothing wakes Strategist: messages wait until it looks.
+Nothing listens on the network for Hubvessa, the app installs no background service, and no model runs on HubMachine.
+
+Strategist can be woken as soon as a message is stored, by a LaunchAgent named `com.hubvessa.webhook-wake` that is set up on HubMachine separately. `hubvessactl status` has a `wake` line that says whether it is loaded, and the Messages tab shows the same. Without it, messages wait until Strategist looks.
 
 | State | Meaning |
 | --- | --- |
@@ -57,6 +59,15 @@ Nothing listens on the network for Hubvessa, no background service is installed,
 | replied | Strategist answered it |
 
 If HubMachine can't be reached, the app says why and keeps what you typed, also after quitting.
+
+## What a message can hold
+
+- Markdown: headings, bold, italic, strikethrough, bullet, numbered and task lists, `code`, tables, quotes, rules and links. Line breaks stay as typed. Only web and mail links can be clicked, and nothing is loaded from the web.
+- Code between ``` lines gets a card with its language, Wrap or Scroll, and a button that copies exactly the code. Zsh, Bash, Swift, JSON, Python, Markdown and diffs are coloured.
+- Pictures (PNG, JPEG, HEIC, WebP, GIF, TIFF) are shown three across below the text, with `+N` for the rest. Click one to see it large; zoom by pinching or with ⌘+, ⌘− and ⌘0, use ← and → for the others, and press Save to download it with its SHA-256 checked.
+- ⌘V in Messages attaches a copied picture or files copied in Finder. Copied text is pasted as text.
+
+Each picture is fetched once and kept in `~/Library/Caches/app.hubvessa.Hubvessa/pictures`, 512 MB at most. In memory, small copies take 32 MB at most.
 
 ## The read-only hub
 
@@ -102,9 +113,13 @@ Skill: a heading of `title`, `description`, `library`, `used by`, `changed`, `ch
 
 | Dark | Light |
 | --- | --- |
-| ![Messages, Dark](docs/screenshots/dark-01-messages.png) Messages | ![Messages, Light](docs/screenshots/light-01-messages.png) |
+| ![Messages, Dark](docs/screenshots/v060-messages-dark.png) | ![Messages, Light](docs/screenshots/v060-messages-light.png) |
 
-| Roadmap | Today |
+| Planning | Roadmap |
+| --- | --- |
+| ![Planning, Dark](docs/screenshots/v060-planning-dark.png) | ![Roadmap, Light](docs/screenshots/v060-roadmap-light.png) |
+
+| Roadmap, 0.5.7 | Today |
 | --- | --- |
 | ![Roadmap, Dark](docs/screenshots/dark-02-roadmap.png) | ![Today, Dark](docs/screenshots/dark-04-today.png) |
 
@@ -128,7 +143,7 @@ A built app also carries the helper at `Hubvessa.app/Contents/Helpers/hubvessact
 
 ## Set up a desk Mac
 
-1. Download `Hubvessa-0.5.7-build12-public.dmg` and `SHA256SUMS` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
+1. Download `Hubvessa-0.6.0-public.dmg` and `SHA256SUMS` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
 2. In Settings, Connection, choose Find and pick HubMachine, or choose SSH and type a name, address or ssh alias.
 3. Enter the account that keeps the messages, then press Test connection.
 
@@ -149,11 +164,11 @@ Looking at the inbox does not mark anything as read.
 ## Build and test
 
 ```sh
-swift test -j 2
+swift test -j 4
 scripts/build_dmg.sh
 ```
 
-Set `HUBVESSA_RENDERS` to a folder to keep pictures of the window, drawn from made-up messages. Add `HUBVESSA_SCREEN=1` to take the standard-size pictures from the screen, with the real blur over a coloured test backdrop; that needs Screen Recording permission.
+Set `HUBVESSA_RENDERS` to a folder to keep pictures of the window, drawn from made-up messages. Add `HUBVESSA_SCREEN=1` to take the standard-size pictures from the screen, with the real blur over a coloured test backdrop; that needs Screen Recording permission. Set `HUBVESSA_RETINA` to a folder to keep two-times pictures of the conversation and the picture viewer.
 
 ## Repository layout
 
@@ -167,4 +182,4 @@ Set `HUBVESSA_RENDERS` to a folder to keep pictures of the window, drawn from ma
 
 ## License
 
-MIT. See LICENSE and NOTICE.md.
+MIT. See LICENSE, NOTICE and LICENSES.

@@ -1,6 +1,18 @@
 # Changelog
 
-This is the public edition. It is the same app as the private 0.5.7, with the machine and assistant names replaced by HubMachine and Strategist.
+This is the public edition. It is the same app as the private edition of each version, with the machine and assistant names replaced by HubMachine and Strategist.
+
+## 0.6.0, read and look
+
+- Section titles on every tab no longer start with a blue square. Titles line up with what is in their panel. HUDdy and HUDdy Slate keep their corner marks.
+- Messages: Markdown is drawn as native text in both bubbles and all four themes: headings, bold, italic, strikethrough, lists, task lists, code, tables, quotes, rules and links. Plain messages look as before, with their line breaks. Only web and mail links can be clicked.
+- Messages: code has its own card with the language, Wrap or Scroll, and Copy, which copies exactly the code. For shell code the button reads Copy paste block. Zsh, Bash, Swift, JSON, Python, Markdown and diffs are coloured.
+- Messages: pictures are shown below the text, three across, with +N for the rest. A click opens a viewer with zoom, arrows and Save, which checks the SHA-256 and asks before replacing a file. Other files keep their row and Download button, and the attachments list is unchanged.
+- Messages: ⌘V attaches a copied picture or copied files. Attach from Clipboard in the Messages menu does the same.
+- Messages: a long conversation draws only what is near the window, so it takes less memory. Pictures in memory are limited to 32 MB, and read text and colours to 8 MB.
+- Messages: How a reply arrives now says whether live wake is on, as reported by HubMachine. It says so plainly when live wake is off, failing or not known.
+- hubvessactl status has a wake line. Messages are stored as before: the store stays at version 1 and proposals at format 2. An older helper still works with this app, which then says the wake status is not known.
+- The app and the DMG carry LICENSE, NOTICE and LICENSES.
 
 ## 0.5.7, stage 4 UI polish
 

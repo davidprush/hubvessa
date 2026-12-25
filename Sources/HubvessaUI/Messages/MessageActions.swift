@@ -39,7 +39,8 @@ extension AppModel {
                 let a = try await hub.call(q)
                 guard r == round else { again = true; continue }
                 if let s = a.snapshot { if t == thread { snap = s; loaded = "\(t)|\(q.limit!)" } else { again = true }; notice(s) }
-                link = .online
+                if link != .online { link = .online }
+                let w = a.wake.flatMap(Wake.init); if wake != w { wake = w }
             } catch { guard r == round else { again = true; continue }; link = .offline(error.localizedDescription) }
         } while again && !Task.isCancelled
     }
@@ -95,7 +96,7 @@ extension AppModel {
             var q = Request(.send); q.message = m
             guard let kept = try await hub.call(q).message else { throw HubError("HubMachine did not confirm the message.") }
             if snap.messages.last?.thread == t || snap.messages.isEmpty, t == thread, !snap.messages.contains(where: { $0.id == kept.id }) { snap.messages.append(kept) }
-            drafts.by[t] = nil; saveDrafts(); sending = nil
+            drafts.by[t] = nil; saveDrafts(); clearPasted(); sending = nil
             await refresh()
         } catch {
             sending = nil

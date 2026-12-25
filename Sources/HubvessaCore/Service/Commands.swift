@@ -6,7 +6,7 @@ public enum ShellCommands {
         hubvessactl keeps Hubvessa's messages on this Mac. It speaks as Strategist unless --as owner is given.
 
           init                              prepare the store and say where it is
-          status                            counts, unread, store location, helper version and notices
+          status                            counts, unread, store location, helper version, wake and notices
           inbox [--json]                    messages not read yet; looking does not mark them
           show [THREAD] [--limit N] [--json] a conversation, oldest first (THREAD: strategist, decisions, daily-plan)
           read ID... | read --all           mark messages as read
@@ -63,7 +63,7 @@ public enum ShellCommands {
         case "init": return "The message store is ready at \(s.folder.path)"
         case "status":
             let t = try s.snapshot(for: side, thread: nil)
-            return (["store   \(s.folder.path)", "models  none", "helper  \(HelperVersion.current), proposals format \(HelperVersion.format)"] + proposals.notices().map { "notice  \($0)" } + t.threads.map { "\($0.id.padding(toLength: 12, withPad: " ", startingAt: 0)) \($0.total) messages, \($0.unread) unread by \(side.rawValue)" }).joined(separator: "\n")
+            return (["store   \(s.folder.path)", "models  none", "helper  \(HelperVersion.current), proposals format \(HelperVersion.format)", "wake    \(Wake.read(s.folder.deletingLastPathComponent()).line)"] + proposals.notices().map { "notice  \($0)" } + t.threads.map { "\($0.id.padding(toLength: 12, withPad: " ", startingAt: 0)) \($0.total) messages, \($0.unread) unread by \(side.rawValue)" }).joined(separator: "\n")
         case "inbox": let m = try s.unread(for: side); return json ? try encoded(m) : m.isEmpty ? "Nothing new." : m.map { text($0, s) }.joined(separator: "\n\n")
         case "show": let m = try s.snapshot(for: side, thread: words.first ?? "strategist", limit: limit).messages; return json ? try encoded(m) : m.isEmpty ? "No messages." : m.map { text($0, s) }.joined(separator: "\n\n")
         case "read":

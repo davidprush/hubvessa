@@ -27,6 +27,8 @@ public struct LocalFiles: Sendable {
     public static func standard(_ env: [String: String] = ProcessInfo.processInfo.environment) -> LocalFiles {
         LocalFiles(env["HUBVESSA_HOME"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/Hubvessa"))
     }
+    /// Pictures that can be fetched again. macOS may clear its Caches folder when the disk is full.
+    public var pictures: URL { self.folder == LocalFiles.standard([:]).folder ? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Caches/app.hubvessa.Hubvessa/pictures") : folder.appending(path: "pictures") }
     public func load<T: Decodable>(_ name: String, _ none: T) -> T { (try? Data(contentsOf: folder.appending(path: name))).flatMap { try? JSONDecoder().decode(T.self, from: $0) } ?? none }
     public func save<T: Encodable>(_ name: String, _ v: T) throws {
         do {

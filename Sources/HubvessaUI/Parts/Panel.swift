@@ -20,11 +20,10 @@ struct Panel<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Rectangle().fill(p.cy).frame(width: 7, height: 7)
                 Text(title).font(p.label(p.native ? 12.5 : 13, .semibold)).kerning(p.kern(0.5)).foregroundStyle(p.native ? p.t2 : p.tx).lineLimit(1).layoutPriority(2)
                 Text(note).font(p.label(12)).foregroundStyle(p.native ? p.mu : p.t2).lineLimit(1)
                 Spacer(minLength: 0)
-            }.padding(.trailing, 12).frame(height: 33)
+            }.padding(.horizontal, 12).frame(height: 33)
             p.bd.frame(height: p.hair)
             VStack(alignment: .leading, spacing: 4) { content }.padding(.horizontal, 11).padding(.vertical, 8).frame(maxWidth: .infinity, maxHeight: fill ? .infinity : nil, alignment: .topLeading)
         }

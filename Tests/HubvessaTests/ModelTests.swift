@@ -7,6 +7,7 @@ import SwiftUI
 /// A hub that can be switched off, or lose an answer after storing the message.
 final class Switch: Hub, @unchecked Sendable {
     let inner: LocalHub; private let l = NSLock(); private var _on = true, _lose = false
+    init(_ s: MessageStore, service: Service) { inner = LocalHub(service) }
     init(_ s: MessageStore, demo: Bool = false) { inner = LocalHub(demo ? Service(s, gauge: Demo.telemetry) : Service(s)) }
     var on: Bool { get { l.withLock { _on } } set { l.withLock { _on = newValue } } }
     var loseAnswer: Bool { get { l.withLock { _lose } } set { l.withLock { _lose = newValue } } }

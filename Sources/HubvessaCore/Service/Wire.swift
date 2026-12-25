@@ -17,6 +17,8 @@ public struct Reply: Codable, Sendable {
     public var rev: Int?, snapshot: Snapshot?, message: Message?, found: [Message]?, attachment: Attachment?, data: Data?, count: Int?
     public var proposals: [PlanProposal]?, targets: [HubFile]?, texts: [String: String]?, proposal: PlanProposal?, stage4: Bool?
     public var mark: String?, records: Records?, entries: [Entry]?, listing: Listing?, look: FileLook?, hits: FileHits?, telemetry: Telemetry?
+    /// Whether Strategist is woken by new messages. Helpers before 0.6.0 leave it out, and one that is newer may say something else.
+    public var wake: String?
     public init() {}
     public static let name = "hubvessa", version = 1
 }
