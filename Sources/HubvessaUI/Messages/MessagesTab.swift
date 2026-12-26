@@ -24,7 +24,7 @@ struct MessagesSide: View {
             if m.snap.pinned.isEmpty { Note("Right-click a message to pin it", .muted, size: 11).padding(.horizontal, 1) }
             ForEach(m.snap.pinned.prefix(5)) { x in SideRow(lit: false) { m.reveal(x) } _: { Note(x.preview) }.help(x.body) }
             Head("SEARCH · FULL-TEXT")
-            Field("Search messages…", Binding(get: { m.query }, set: { m.query = $0; m.search() }), mono: false).disabled(!m.online && m.query.isEmpty)
+            SearchBox(m: m)
             Spacer(minLength: 0)
             Panel("DELIVERY") {
                 Para("Sent → stored on HubMachine → read by Strategist → reply stored → shown here.")
@@ -49,7 +49,7 @@ struct MessagesTab: View {
             let side = max(300, (g.size.width - 12) * 0.345)
             HStack(spacing: 12) {
                 Panel(m.found == nil ? m.title.uppercased() : "SEARCH", m.found.map { "\($0.count) found" } ?? "conversation", fill: true) {
-                    if let f = m.found { Found(m: m, found: f) } else { Timeline(m: m, width: g.size.width - side - 34); if let a = m.working { ActivityRow(activity: a) }; Composer(m: m) }
+                    if let f = m.found { if let t = m.searchNote { Note(t, .warn, size: 11.5, wraps: true) }; Found(m: m, found: f) } else { Timeline(m: m, width: g.size.width - side - 34); if let a = m.working { ActivityRow(activity: a) }; Composer(m: m) }
                 }
                 ThreadDetails(m: m).frame(width: side)
             }
@@ -59,6 +59,7 @@ struct MessagesTab: View {
 private struct Extent: Equatable { let room, whole: CGFloat, end: Bool }
 struct Timeline: View {
     @Environment(\.pal) private var p
+    @Environment(\.accessibilityReduceMotion) private var calm
     @ObservedObject var m: AppModel
     let width: CGFloat
     var body: some View {
@@ -88,13 +89,13 @@ struct Timeline: View {
                     if a.end, a.room != b.room || m.focus == nil && a.whole != b.whole, let id = m.shown.last?.id { Task { r.scrollTo(id, anchor: .bottom) } } // once this layout is done
                 }
                 .onChange(of: list.last?.id) { _, new in if let new { let f = m.focus; go(r, new, .bottom) { m.shown.last?.id == new && m.focus == f } } }
-                .onChange(of: m.focus) { _, id in if let id { go(r, id, .center) { m.focus == id } } }
+                .onChange(of: m.focus) { _, id in if let id { go(r, id, .center, smooth: true) { m.focus == id } } }
             }.frame(maxHeight: .infinity)
         }
     }
     /// Rows that were never drawn have a guessed height, so the place is corrected once they are.
-    private func go(_ r: ScrollViewProxy, _ id: String, _ a: UnitPoint, still: @escaping @MainActor () -> Bool) {
-        r.scrollTo(id, anchor: a)
+    private func go(_ r: ScrollViewProxy, _ id: String, _ a: UnitPoint, smooth: Bool = false, still: @escaping @MainActor () -> Bool) {
+        if smooth, !calm { withAnimation(.easeInOut(duration: 0.32)) { r.scrollTo(id, anchor: a) } } else { r.scrollTo(id, anchor: a) }
         Task { for _ in 0..<2 { try? await Task.sleep(for: .milliseconds(380)); if still() { r.scrollTo(id, anchor: a) } } }
     }
 }
@@ -104,8 +105,8 @@ struct Bubble: View {
     @State private var over = false
     let x: Message, width: CGFloat
     var body: some View {
-        let mine = x.from == .owner, acts = (over || m.acting == x.id) && x.id != m.sending?.id, counts = ReactionCount.of(x), away = x.id == m.sending?.id, blue = mine && p.native, ink = blue ? Color.white : p.tx, tag = blue ? Color.white : p.cy
-        let pictures = x.files.filter(\.isPicture), others = x.files.filter { !$0.isPicture }, gap = width * (!pictures.isEmpty || MarkdownCache.document(id: x.id, body: x.body).wide ? 0.12 : 0.22)
+        let mine = x.from == .owner, waits = m.outbox[x.id], away = x.id == m.sending?.id || waits != nil, acts = (over || m.acting == x.id) && !away, counts = ReactionCount.of(x), blue = mine && p.native, ink = blue ? Color.white : p.tx, tag = blue ? Color.white : p.cy
+        let pictures = waits == nil ? x.files.filter(\.isPicture) : [], others = x.files.filter { waits != nil || !$0.isPicture }, gap = width * (!pictures.isEmpty || MarkdownCache.document(id: x.id, body: x.body).wide ? 0.12 : 0.22)
         HStack(spacing: 0) {
             if mine { Spacer(minLength: gap) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
@@ -117,19 +118,22 @@ struct Bubble: View {
                     ForEach(others) { f in
                         HStack(spacing: 8) {
                             Text(f.kind).font(p.label(12.5)).foregroundStyle(tag); Text("\(f.name) · \(When.size(f.size))").font(.ui(13)).foregroundStyle(ink).lineLimit(1).truncationMode(.middle)
-                            Btn(m.fetching.contains(f.id) ? "Saving…" : "Download") { m.download(f) }.disabled(m.fetching.contains(f.id) || away)
+                            if waits == nil { Btn(m.fetching.contains(f.id) ? "Saving…" : "Download") { m.download(f) }.disabled(m.fetching.contains(f.id) || away) }
                         }.padding(.leading, 8).padding(.trailing, 5).padding(.vertical, 5).background(RoundedRectangle(cornerRadius: p.native ? 8 : 6).fill(blue ? .white.opacity(0.18) : p.native ? p.knob : p.card)).overlay(RoundedRectangle(cornerRadius: p.native ? 8 : 6).strokeBorder(blue ? .white.opacity(0.25) : p.bd, lineWidth: p.hair))
                     }
                 }
                 .padding(.horizontal, 11).padding(.vertical, 7)
                 .background(shape(mine).fill(mine ? p.sel : p.theirs)).overlay(shape(mine).strokeBorder(m.focus == x.id ? (p.native ? p.tx : p.ac) : p.native ? .clear : mine ? p.bs : p.bd, lineWidth: m.focus == x.id ? 2 : 1).animation(.easeOut(duration: 0.3), value: m.focus))
                 if !counts.isEmpty { ReactionPills(counts: counts) { m.react(x, $0) }.disabled(away).padding(.top, 2) }
+                if x.decision, waits == nil { DecisionCard(receipt: DecisionReceipt(x)).padding(.top, 2) }
+                if let waits { QueueLine(m: m, q: waits) } else {
                 // This line always has the bar's height, so nothing moves when the pointer comes or goes.
                 HStack(spacing: 8) {
                     if mine, acts { bar }
                     MetaLine(x: x, away: away).onTapGesture { m.acting = m.acting == x.id ? nil : x.id }
                     if !mine, acts { bar }
                 }.frame(height: 20)
+                }
             }
             if !mine { Spacer(minLength: gap) }
         }
@@ -153,8 +157,10 @@ struct Composer: View {
     @ObservedObject var m: AppModel
     @FocusState private var typing: Bool
     var body: some View {
+        let writing = typing
         VStack(alignment: .leading, spacing: 8) {
             p.bd.frame(height: p.hair)
+            OutboxBar(m: m)
             if let t = m.problem {
                 HStack(alignment: .top, spacing: 8) {
                     Dot(.bad).padding(.top, 4); Text(t).font(.ui(12.5)).foregroundStyle(p.rd).fixedSize(horizontal: false, vertical: true).textSelection(.enabled); Spacer(minLength: 0)
@@ -180,7 +186,8 @@ struct Composer: View {
                 Btn(m.sending == nil ? "Send" : "Sending…", .primary) { m.send() }.disabled(!m.canSend)
             }
         }
-        .background(PasteCatcher { m.dialog == nil && m.lightbox == nil && m.paste() })
+        .background(PasteCatcher { m.dialog == nil && m.lightbox == nil && m.switcher == nil && m.paste() })
+        .background(KeyWatch { e, w in e.keyCode == 126 && e.isBare && !w.isComposingText && m.composeUp(typing: writing, inText: w.isEditingText) })
         .dropDestination(for: URL.self) { u, _ in m.attach(u); return true }
     }
     func chip(_ t: String, _ remove: @escaping () -> Void) -> some View {
@@ -193,7 +200,7 @@ struct Found: View {
     @ObservedObject var m: AppModel
     let found: [Message]
     var body: some View {
-        if found.isEmpty { Vacant("No matches", "Search looks for every word, in messages and attachment names.") }
+        if found.isEmpty { Vacant("No matches", m.kinds.isEmpty ? "Search looks for every word, in messages and attachment names." : "No message has " + (m.query.isEmpty ? "" : "every word and ") + "all of: \(SearchKind.allCases.filter(m.kinds.contains).map { $0.title.lowercased() }.joined(separator: ", ")).") }
         else {
             ScrollView { LazyVStack(spacing: 0) { ForEach(found) { x in
                 Button { m.reveal(x) } label: {
@@ -214,11 +221,11 @@ struct ThreadDetails: View {
             Panel("THREAD DETAILS") {
                 VStack(spacing: 0) { Pair("With", "Strategist"); Pair("Messages today", "\(m.today)"); Pair("Attachments", "\(m.threadFiles.count)"); Pair("Stored on", "HubMachine"); Pair("Search", "full-text") }
             }
-            Panel("HOW A REPLY ARRIVES") {
+            if m.showsReceipts { ReceiptList(m: m) } else { Panel("HOW A REPLY ARRIVES") {
                 Para("1. You send from any desk Mac.\n2. HubMachine stores the message.\n\(m.wakeStep)\n4. Strategist reads it and writes a reply.\n5. The reply appears in this thread.")
                 let w = m.wakeNote
                 HStack(alignment: .firstTextBaseline, spacing: 6) { Dot(w.tone); Para(w.text, w.tone) }.padding(.top, 2)
-            }
+            } }
             Panel("ATTACHMENTS · \(m.threadFiles.count)", fill: true) {
                 if m.threadFiles.isEmpty { Para("Files sent in this conversation are listed here.") }
                 ScrollView { LazyVStack(spacing: 0) { ForEach(m.threadFiles) { f in

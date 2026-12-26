@@ -2,15 +2,15 @@
 
 A native macOS app for texting with Strategist through HubMachine and for looking at the plan, the files and the builds there, without a browser. It runs on any Apple Silicon Mac with macOS 15 or later.
 
-Current version: 0.7.0, build 14.
+Current version: 1.0.0, build 15.
 
-![Hubvessa, Messages tab in Dark, with made-up messages](docs/screenshots/v060-messages-dark.png)
+![Hubvessa 1.0.0, Messages tab in Dark, with made-up messages](docs/screenshots/v100-conversation-dark.png)
 
-The screenshots use made-up sample data only. Those that start with `v060-` show 0.6.0, drawn without the desktop behind the window. The others were taken with 0.5.7. The 0.7.0 changes are in Messages: reactions, replies to one message, and the line under your messages.
+The screenshots use made-up sample data only. Those that start with `v100-` show 1.0.0. Earlier screenshots stay below for the tabs that 1.0.0 did not change.
 
 **HubMachine** is the name used here for the always-on Mac that keeps the messages and the project files, and **Strategist** is the assistant that reads and answers them from a shell there. Both are placeholders; you choose the real address and account in Settings, Connection.
 
-This is stage 4: Messages and Settings work; Roadmap, Today, History, Files, Telemetry, Rules and Skills can be viewed, searched and downloaded; the 3D Metal view and the Graph show the fleet, projects, processes and how they relate, read-only; and Planning lets you propose edits to the roadmap and daily plans, which are written only after you approve them, and shows the roles, MCP connections and guardrails.
+This is 1.0.0. Messages and Settings work; Roadmap, Today, History, Files, Telemetry, Rules and Skills can be viewed, searched and downloaded; the 3D Metal view and the Graph show the fleet, projects, processes and how they relate, read-only; and Planning lets you propose edits to the roadmap and daily plans, which are written only after you approve them. Everything in it can be exported to a folder that you can read without the app and without HubMachine.
 
 ## Contents
 
@@ -18,6 +18,9 @@ This is stage 4: Messages and Settings work; Roadmap, Today, History, Files, Tel
 - [Requirements](#requirements)
 - [How it works](#how-it-works)
 - [Reactions, replies and what Strategist is doing](#reactions-replies-and-what-strategist-is-doing)
+- [Messages while HubMachine is away](#messages-while-hubmachine-is-away)
+- [Search, pins and keys](#search-pins-and-keys)
+- [Your library as files](#your-library-as-files)
 - [The read-only hub](#the-read-only-hub)
 - [Screenshots](#screenshots)
 - [Themes](#themes)
@@ -31,6 +34,8 @@ This is stage 4: Messages and Settings work; Roadmap, Today, History, Files, Tel
 ## Features
 
 - **Messages** with replies, attachments, decisions, search, reactions, replies to one message, and a state for each message.
+- **Own the library**: export everything to a folder you can read without the app and without HubMachine, with a SHA-256 for every file.
+- **Search filters, pinned-message jump, decision receipts, a quick switcher, and an offline compose queue.**
 - **A read-only hub**: Roadmap, Today, History, Files, Telemetry, Rules and Skills, with checked downloads.
 - **3D view and Graph**, drawn with Metal, of machines, projects and how they relate.
 - **Planning**: propose an edit to a plan. It is written only after you approve it.
@@ -61,7 +66,7 @@ Under each of your messages the app shows how far it has come. Point at it to se
 | Read | read | Strategist marked it read, with the time |
 | Replied | replied | Strategist answered it, with the time |
 
-If HubMachine can't be reached, the app says why and keeps what you typed, also after quitting.
+If HubMachine can't be reached, a message you send is queued; see below.
 
 ## What a message can hold
 
@@ -77,6 +82,46 @@ If HubMachine can't be reached, the app says why and keeps what you typed, also 
 - "Strategist is working…" appears at the end of the conversation while Strategist says so. It ends when Strategist stores a message there, and by itself after 10 minutes unless another time was given.
 
 A reaction does not wake Strategist and does not mark a message as read.
+
+## Messages while HubMachine is away
+
+A message sent without a connection is kept on this Mac in `outbox.json`, with copies of its files, and shown in the conversation as Queued. It survives quitting. When HubMachine answers again the messages go out by themselves, oldest first, and each is stored once, also when an answer was lost on the way.
+
+Retry looks for HubMachine at once. Cancel takes a message out of the queue and puts its words back in the composer. If HubMachine turns one down, it stays with the reason, and the others go on.
+
+## Search, pins and keys
+
+- Code, Images, Decisions, Questions and Pinned under the search field narrow a search. They work with words or alone, and several together must all match.
+- Click a pinned message to scroll to it. It is outlined for a moment, its conversation is opened, and older messages are loaded when needed.
+- A code card for a shell shows `sha256:` and the first eight characters of the SHA-256 of exactly what Copy paste block copies. Point at it for the whole hash. Copied is shown only when the clipboard holds just that.
+- A message marked as a decision carries a receipt: recorded, approved, declined, open or answered, with the exact time, who wrote it, and the versions and commits it names. A line such as `Status: approved` says it outright. Otherwise a question is open until it is answered, and only words at the start, such as "Approved" or "Not approved", count. The Decisions conversation lists all receipts at the side.
+
+| Keys | What they do |
+| --- | --- |
+| ⌘K | go to a tab, a conversation, a pinned message or an action by typing part of its name |
+| ⌘F | search messages |
+| ⇧⌘P | next pinned message |
+| ⇧⌘E | export the library |
+| ↑ | in an empty composer, reply to the newest message; from the conversation, go to the composer. In text it moves the cursor |
+
+## Your library as files
+
+Settings, Export & Library, or ⇧⌘E, copies everything to `Documents/Hubvessa Library`, or a folder you choose:
+
+```
+index.html, INDEX.md            start here
+manifest.json                   what the export holds
+SHA256SUMS.txt                  every other file with its SHA-256
+messages/NAME.md                one page for each conversation
+messages/messages.json, .sqlite the same as data
+attachments/
+plans/ roadmap/ projects/ history/ skills/ rules/ scripts/
+```
+
+- Each part can be left out, and a ZIP can be made beside the folder.
+- Every file is read back and compared with its SHA-256 before the export is put in place. Verify existing export does it again whenever you like, without HubMachine; so does `shasum -a 256 -c SHA256SUMS.txt` in the folder.
+- It only reads HubMachine. An earlier export is replaced only when it is unchanged; one you added to is put aside with the time in its name. A folder with anything else in it is refused.
+- Files from the hub that hold a private key are left out and listed. Messages are exported as they are, so treat the folder like the messages themselves.
 
 ## Pictures on this Mac
 
@@ -124,17 +169,29 @@ Skill: a heading of `title`, `description`, `library`, `used by`, `changed`, `ch
 
 ## Screenshots
 
-| Dark | Light |
+| Messages, Dark | Messages, Light |
 | --- | --- |
-| ![Messages, Dark](docs/screenshots/v060-messages-dark.png) | ![Messages, Light](docs/screenshots/v060-messages-light.png) |
+| ![Messages, Dark](docs/screenshots/v100-conversation-dark.png) | ![Messages, Light](docs/screenshots/v100-conversation-light.png) |
 
-| Planning | Roadmap |
+| Export and library, Dark | Export and library, Light |
+| --- | --- |
+| ![Export and library, Dark](docs/screenshots/v100-export-dark.png) | ![Export and library, Light](docs/screenshots/v100-export-light.png) |
+
+| Search filters | Decision receipts |
+| --- | --- |
+| ![Search filters, Dark](docs/screenshots/v100-search-filters-dark.png) | ![Decision receipts, Dark](docs/screenshots/v100-decision-receipts-dark.png) |
+
+| Quick switcher | Offline queue |
+| --- | --- |
+| ![Quick switcher, Dark](docs/screenshots/v100-quickswitcher-dark.png) | ![Offline queue, Dark](docs/screenshots/v100-offline-queue-dark.png) |
+
+| Pinned message, Light | Earlier Messages, Dark |
+| --- | --- |
+| ![Pinned message, Light](docs/screenshots/v100-pinned-jump-light.png) | ![Messages, Dark, 0.6.0](docs/screenshots/v060-messages-dark.png) |
+
+| Planning, 0.6.0 | Roadmap, 0.6.0 |
 | --- | --- |
 | ![Planning, Dark](docs/screenshots/v060-planning-dark.png) | ![Roadmap, Light](docs/screenshots/v060-roadmap-light.png) |
-
-| Roadmap, 0.5.7 | Today |
-| --- | --- |
-| ![Roadmap, Dark](docs/screenshots/dark-02-roadmap.png) | ![Today, Dark](docs/screenshots/dark-04-today.png) |
 
 | Graph | Settings |
 | --- | --- |
@@ -156,7 +213,7 @@ A built app also carries the helper at `Hubvessa.app/Contents/Helpers/hubvessact
 
 ## Set up a desk Mac
 
-1. Download `Hubvessa-0.7.0-public.dmg` and `SHA256SUMS` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
+1. Download `Hubvessa-1.0.0-public.dmg` and `SHA256SUMS.txt` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS.txt`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
 2. In Settings, Connection, choose Find and pick HubMachine, or choose SSH and type a name, address or ssh alias.
 3. Enter the account that keeps the messages, then press Test connection.
 
@@ -174,6 +231,9 @@ printf '%s' "Longer text" | ~/Hubvessa/bin/hubvessactl reply ID - --attach ~/fil
 ~/Hubvessa/bin/hubvessactl activity clear strategist
 ~/Hubvessa/bin/hubvessactl react ID 👍                         # again to take it back
 ~/Hubvessa/bin/hubvessactl send strategist "Text" --reply-to ID
+~/Hubvessa/bin/hubvessactl search --type decisions --type questions   # or with words; also code, images, pinned
+~/Hubvessa/bin/hubvessactl export --out ~/library --zip       # add --include messages,plans for less
+~/Hubvessa/bin/hubvessactl export --verify ~/library          # fails and names every file that differs
 ~/Hubvessa/bin/hubvessactl help
 ```
 
@@ -181,7 +241,7 @@ Looking at the inbox does not mark anything as read. `mark-read strategist` mark
 
 ### The store's form
 
-Version 0.7.0 adds two tables, `reactions` and `activity`, the first time its helper opens a store, and changes nothing that was there. `meta` then holds `schema` 2. Its `version` stays 1, the oldest form whose helpers can still use the store, so a 0.6.0 helper can read and write it if it has to be put back.
+Version 0.7.0 adds two tables, `reactions` and `activity`, the first time its helper opens a store, and changes nothing that was there. `meta` then holds `schema` 2. Its `version` stays 1, the oldest form whose helpers can still use the store, so a 0.6.0 helper can read and write it if it has to be put back. Version 1.0.0 changes nothing in the store. With an older helper, the app narrows searches by itself and leaves `messages.sqlite` out of an export.
 
 ## Build and test
 
@@ -190,7 +250,7 @@ swift test -j 4
 scripts/build_dmg.sh
 ```
 
-Set `HUBVESSA_RENDERS` to a folder to keep pictures of the window, drawn from made-up messages. Add `HUBVESSA_SCREEN=1` to take the standard-size pictures from the screen, with the real blur over a coloured test backdrop; that needs Screen Recording permission. Set `HUBVESSA_RETINA` to a folder to keep two-times pictures of the conversation and the picture viewer.
+Set `HUBVESSA_RENDERS` to a folder to keep pictures of the window, drawn from made-up messages. Add `HUBVESSA_SCREEN=1` to take the standard-size pictures from the screen, with the real blur over a coloured test backdrop; that needs Screen Recording permission. Set `HUBVESSA_RETINA` to a folder to keep two-times pictures of the conversation, search, ⌘K, the queue, receipts and the export.
 
 ## Repository layout
 

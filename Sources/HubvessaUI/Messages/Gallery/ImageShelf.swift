@@ -4,10 +4,6 @@ import ImageIO
 import UniformTypeIdentifiers
 import HubvessaCore
 
-extension Attachment {
-    static let pictureKinds: Set<String> = ["png", "jpg", "jpeg", "heic", "heif", "webp", "gif", "tif", "tiff"]
-    var isPicture: Bool { Self.pictureKinds.contains((name as NSString).pathExtension.lowercased()) }
-}
 /// A decoded picture. Nothing changes it after it is made.
 final class Picture: @unchecked Sendable {
     let image: CGImage

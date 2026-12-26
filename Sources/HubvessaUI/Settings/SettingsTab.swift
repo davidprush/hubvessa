@@ -7,15 +7,16 @@ struct SettingsSide: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Head("SECTIONS")
-            ForEach(["Appearance", "Connection", "Messages", "Access", "Downloads", "Privacy"], id: \.self) { s in SideRow(lit: m.section == s) { m.section = s } _: { Name(s) } }
+            ForEach(AppModel.sections, id: \.self) { s in SideRow(lit: m.section == s) { m.section = s } _: { Name(s) } }
             Spacer(minLength: 0)
-            Para("Settings live on this Mac. Messages and attachments live on HubMachine.")
+            Para("Settings live on this Mac. Messages and attachments live on HubMachine. An export is a copy you keep.")
         }
     }
 }
 struct SettingsStrip: View {
     @ObservedObject var m: AppModel
-    var body: some View {
+    var body: some View { if m.section == AppModel.librarySection { LibraryStrip(m: m) } else { usual } }
+    @ViewBuilder private var usual: some View {
         Pill(.accent, "THIS MAC · \(m.mac.uppercased())")
         switch m.link { case .online: Pill(.good, "HUBMACHINE REACHABLE"); case .looking: Pill(.warn, "CONNECTING"); case .offline: Pill(.bad, "HUBMACHINE NOT CONNECTED") }
         Spacer()
@@ -24,7 +25,8 @@ struct SettingsStrip: View {
 }
 struct SettingsTab: View {
     @ObservedObject var m: AppModel
-    var body: some View {
+    var body: some View { if m.section == AppModel.librarySection { LibraryPage(m: m) } else { usual } }
+    private var usual: some View {
         GeometryReader { g in
             HStack(spacing: 12) {
                 Fits("settings, left") { VStack(spacing: 12) {
@@ -43,14 +45,15 @@ struct SettingsTab: View {
                 } }.frame(width: (g.size.width - 12) * 0.545)
                 Fits("settings, right") { VStack(spacing: 12) {
                     Panel("ACCESS", chosen: m.section == "Access") {
-                        VStack(spacing: 0) { Pair("Messages", "read and send"); Pair("Roadmap", "later stage", .muted); Pair("Today", "later stage", .muted); Pair("History", "later stage", .muted); Pair("Files", "later stage", .muted); Pair("Edits", "stage 4, with your approval", .muted) }
+                        VStack(spacing: 0) { Pair("Messages", "read and send"); Pair("Roadmap", "read-only"); Pair("Today", "read-only"); Pair("History", "read-only"); Pair("Files", "read-only, download"); Pair("Edits", "only with your approval") }
                     }
                     Panel("DOWNLOADS", chosen: m.section == "Downloads") {
                         Setting("Save to") { Btn(m.folderName) { m.chooseFolder() } }
                         Pair("Verify SHA-256 after download", "on"); Pair("Ask before replacing a file", "on")
                     }
                     Panel("PRIVACY AND RULES", fill: true, chosen: m.section == "Privacy") {
-                        line(.bad, "No local models on HubMachine, ever."); line(.good, "Search over messages is plain full-text search."); line(.good, "No browser window is needed on the desk Macs."); line(.good, "No outside API keys. This stage has none to turn on.")
+                        line(.bad, "No local models on HubMachine, ever."); line(.good, "Search over messages is plain full-text search."); line(.good, "No browser window is needed on the desk Macs."); line(.good, "No outside API keys. There are none to turn on.")
+                        Pair("Version", "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? HelperVersion.current) (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "source"))")
                     }
                 } }
             }

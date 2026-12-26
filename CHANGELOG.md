@@ -1,6 +1,19 @@
 # Changelog
 
-This is the public edition. It is the same app as the private edition of each version, with the machine and assistant names replaced by HubMachine and Strategist.
+This is the public edition. It is the same app as the private 1.0.0, with the machine and assistant names replaced by HubMachine and Strategist.
+
+## 1.0.0, own the library
+
+- Export: Settings, Export & Library, ⇧⌘E or ⌘K copies messages, attachments, plans, roadmap, skills, rules and history to a folder that reads without the app or HubMachine, with an index, a page for each conversation, JSON and a SQLite copy. Each part can be left out, and a ZIP can be made too.
+- Export: SHA256SUMS.txt lists every file. Each one is read back and compared before the export is put in place, and the number of files, their size and the result are shown. Verify existing export checks again later and names every changed, missing or added file.
+- Messages: without a connection a message is queued on this Mac with its files, shown as Queued with Retry and Cancel, and sent in order when HubMachine is back. Each is stored once.
+- Messages: search can be narrowed to Code, Images, Decisions, Questions and Pinned, with words or without.
+- Messages: clicking a pinned message scrolls smoothly to it and outlines it for a moment; ⇧⌘P goes to the next.
+- Messages: shell code shows the first characters of the SHA-256 of what Copy paste block copies, and the whole one when pointed at. Shell code without a language name gets the same button.
+- Messages: decisions carry a receipt with status, time, author and the versions and commits named. The Decisions conversation lists them.
+- ⌘K opens a quick switcher for tabs, conversations, pinned messages, settings and actions. ⌘F searches. ↑ in an empty composer replies to the newest message.
+- Settings: Access says what the other tabs do now, and Privacy shows the version.
+- hubvessactl: new command export, with --out, --include, --zip and --verify, and search --type. The store is not changed. The app works with an older helper, without the SQLite copy.
 
 ## 0.7.0, interact and status
 

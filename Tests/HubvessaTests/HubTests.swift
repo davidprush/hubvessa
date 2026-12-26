@@ -72,7 +72,7 @@ final class HubTests: Scratch {
             let t = try String(contentsOf: src.appending(path: f + ".swift"), encoding: .utf8)
             for w in [".write(", "createFile", "createDirectory", "removeItem", "moveItem", "copyItem", "replaceItem", "setAttributes", "forWriting", "forUpdating", "O_WRONLY", "O_RDWR", "O_CREAT", "unlink(", "rename(", "Process(", "sql.run", "URLSession"] { XCTAssertFalse(t.contains(w), "\(f) has \(w)") }
         }
-        XCTAssertEqual(Request.Op.allCases.map(\.rawValue).sorted(), ["approve", "find", "flag", "get", "hello", "history", "list", "look", "piece", "plans", "proposals", "propose", "put", "react", "read", "records", "reject", "search", "send", "sync", "telemetry"], "a new request needs its own read-only check; react has testReactingNeverTouchesTheHub")
+        XCTAssertEqual(Request.Op.allCases.map(\.rawValue).sorted(), ["approve", "find", "flag", "get", "hello", "history", "library", "list", "look", "piece", "plans", "proposals", "propose", "put", "react", "read", "records", "reject", "search", "send", "sync", "telemetry"], "a new request needs its own read-only check; react has testReactingNeverTouchesTheHub, library has testAnExportHoldsEverythingAndEveryFileIsListed")
     }
     func testNothingOutsideTheHubCanBeRead() throws {
         let (h, v, _) = try hub(), fm = FileManager.default, out = folder.appending(path: "outside.md"); try "private words".write(to: out, atomically: true, encoding: .utf8)

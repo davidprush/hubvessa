@@ -10,14 +10,18 @@ public struct Preferences: Codable, Equatable, Sendable {
     /// The Mac picked on the local network, and the name or ssh alias used elsewhere.
     public var localHost = "", sshHost = "", account = "", helper = Address.usualHelper
     public var notify = true, downloads = "", name = ""
+    /// Where the library is exported to, which parts, and whether a ZIP is made too.
+    public var library = "", libraryParts = LibraryPart.allCases, libraryZip = false
     public init() {}
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self), n = Preferences()
         func get<T: Decodable>(_ k: CodingKeys, _ v: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? v }
         look = get(.look, n.look); way = get(.way, n.way); localHost = get(.localHost, ""); sshHost = get(.sshHost, ""); account = get(.account, ""); helper = get(.helper, n.helper); notify = get(.notify, true); downloads = get(.downloads, ""); name = get(.name, "")
+        library = get(.library, ""); libraryParts = get(.libraryParts, n.libraryParts); libraryZip = get(.libraryZip, false)
     }
     public var address: Address { Address(host: way == .local ? localHost : sshHost, account: account, helper: helper) }
     public var folder: URL { downloads.isEmpty ? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Downloads/Hubvessa") : URL(fileURLWithPath: downloads) }
+    public var libraryFolder: URL { library.isEmpty ? LibraryOrder.usual : URL(fileURLWithPath: library) }
 }
 
 /// The app's own folder on this Mac.

@@ -6,12 +6,16 @@ public struct Request: Codable, Sendable {
         /// The hub's read-only requests. None of them changes anything on HubMachine.
         case records, history, list, look, piece, find, telemetry
         /// Stage 4 planning. Listing and proposing never change the hub; only an approval writes, and only the roadmap or a plan.
-        case plans, proposals, propose, approve, reject }
+        case plans, proposals, propose, approve, reject
+        /// A whole copy of the message store for an export: without an id it is made, with one it is read. Helpers before 1.0.0 do not know it.
+        case library }
     public var op: Op
     public var rev: Int?, thread: String?, limit: Int?, through: Int?, text: String?
     public var edit: PlanProposal?, message: Message?, id: String?, name: String?, offset: Int?, data: Data?, sha256: String?, pinned: Bool?, decision: Bool?, path: String?, mark: String?
     /// For react: which one, and whether it should be there afterwards. Without `on` it is toggled.
     public var emoji: String?, on: Bool?
+    /// For search: only messages of all these kinds. Helpers before 1.0.0 pass over it.
+    public var kinds: [SearchKind]?
     public init(_ op: Op) { self.op = op }
 }
 public struct Reply: Codable, Sendable {
@@ -23,6 +27,8 @@ public struct Reply: Codable, Sendable {
     public var wake: String?
     /// What Strategist is doing, by conversation, in every answer to sync. Helpers before 0.7.0 leave it out.
     public var activity: [String: Activity]?
+    /// True when a search was narrowed to the kinds that were asked for. Helpers before 1.0.0 leave it out.
+    public var narrowed: Bool?
     public init() {}
     public static let name = "hubvessa", version = 1
 }

@@ -26,6 +26,7 @@ public struct RootView: View {
         }
         .background(Backing(surface: .window)).background(WindowLook(dark: p.dark))
         .overlay { if let b = m.lightbox { LightboxView(m: m, box: b) } }
+        .overlay { if m.switcher != nil { SwitcherView(m: m) } }
         .overlay { if let d = m.dialog { DialogView(m: m, d: d) } }
         .environment(\.pal, p).foregroundStyle(p.tx).tint(p.ac).environment(\.colorScheme, p.dark ? .dark : .light).environment(\.awake, lights)
     }
@@ -97,7 +98,7 @@ struct StatusBar: View {
     @ObservedObject var m: AppModel
     var body: some View {
         HStack(spacing: 16) {
-            item("HUB", m.online ? "online" : m.link == .looking ? "connecting" : "not connected"); item("LINK", m.prefs.way == .local ? "local network" : "SSH"); item("UNREAD", "\(m.unread)"); if m.tab == .planning { item("ACCESS", "writes wait for your approval") } else if m.tab.reads { item("ACCESS", "read-only") }; item("MODELS ON HUBMACHINE", "none")
+            item("HUB", m.online ? "online" : m.link == .looking ? "connecting" : "not connected"); item("LINK", m.prefs.way == .local ? "local network" : "SSH"); item("UNREAD", "\(m.unread)"); if !m.outbox.items.isEmpty { item("QUEUED", "\(m.outbox.items.count)") }; if m.tab == .planning { item("ACCESS", "writes wait for your approval") } else if m.tab.reads { item("ACCESS", "read-only") }; item("MODELS ON HUBMACHINE", "none")
             if let s = m.said { Text(s).font(p.label(11.5)).foregroundStyle(p.gn).lineLimit(1).truncationMode(.middle) }
             Spacer(minLength: 0)
             item("THEME", m.themeName)
@@ -126,7 +127,13 @@ public struct HubvessaCommands: Commands {
     public var body: some Commands {
         CommandGroup(replacing: .newItem) {}
         CommandGroup(replacing: .appSettings) { Button("Settings…") { m.tab = .settings }.keyboardShortcut(",") }
+        CommandGroup(after: .importExport) { Button("Export Library…") { m.askToExport() }.keyboardShortcut("e", modifiers: [.command, .shift]) }
+        CommandMenu("Go") {
+            Button("Quick Switcher…") { m.toggleSwitcher() }.keyboardShortcut("k")
+            Button("Next Pinned Message") { m.nextPinned() }.keyboardShortcut("p", modifiers: [.command, .shift])
+        }
         CommandMenu("Messages") {
+            Button("Search Messages…") { m.askToSearch() }.keyboardShortcut("f")
             Button("Show Messages") { m.tab = .messages }.keyboardShortcut("1")
             Button("Attach Files…") { m.tab = .messages; m.chooseFiles() }.keyboardShortcut("a", modifiers: [.command, .shift])
             Button("Attach from Clipboard") { m.tab = .messages; m.paste() }

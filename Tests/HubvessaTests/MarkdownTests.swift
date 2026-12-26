@@ -77,7 +77,7 @@ final class HighlightTests: XCTestCase {
 
     func testNames() {
         let names: [(String, CodeLanguage, String, String)] = [("zsh", .zsh, "$ Zsh", "Copy paste block"), ("bash", .bash, "$ Bash", "Copy paste block"), ("swift", .swift, "Swift", "Copy"), ("JSON", .json, "JSON", "Copy"), ("py", .python, "Python", "Copy"), ("md", .markdown, "Markdown", "Copy"), ("diff", .diff, "Diff", "Copy"), ("ruby", .other, "Code", "Copy"), ("", .other, "Code", "Copy")]
-        for (i, l, b, c) in names { let x = CodeLanguage(info: i); XCTAssertEqual(x, l); XCTAssertEqual(x.badge, b); XCTAssertEqual(x.copyTitle, c) }
+        for (i, l, b, c) in names { let x = CodeLanguage(info: i); XCTAssertEqual(x, l); XCTAssertEqual(x.badge, b); if !x.isShell, x != .other { XCTAssertEqual(c, "Copy") }; XCTAssertEqual(PasteBlock(CodeBlock(x, "plain words")) != nil, c == "Copy paste block") }
         XCTAssertEqual(CodeLanguage(info: "", code: "#!/bin/zsh\nls"), .zsh); XCTAssertEqual(CodeLanguage(info: "swift title=x"), .swift)
     }
     func testZsh() {

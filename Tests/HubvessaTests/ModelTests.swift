@@ -37,13 +37,13 @@ final class Switch: Hub, @unchecked Sendable {
     func testMissingHubMachineKeepsTheTypedMessage() async throws {
         let m = try model(); link.on = false; await m.refresh(); XCTAssertEqual(m.link, .offline("HubMachine is not answering at hub.example."))
         m.typed = "Please keep me"; await m.deliver()
-        XCTAssertEqual(m.typed, "Please keep me"); XCTAssertTrue(m.problem!.contains("not answering")); XCTAssertTrue(m.problem!.contains("kept here")); XCTAssertNil(m.sending); XCTAssertTrue(m.shown.isEmpty)
-        let later = try model(); XCTAssertEqual(later.typed, "Please keep me", "it is still there after quitting")
-        link.on = true; await later.deliver(); XCTAssertNil(later.problem); XCTAssertEqual(later.shown.map(\.body), ["Please keep me"]); XCTAssertEqual(try model().typed, "")
+        XCTAssertEqual(m.typed, ""); XCTAssertNil(m.problem); XCTAssertNil(m.sending); XCTAssertEqual(m.outbox.items.map(\.draft.text), ["Please keep me"]); XCTAssertEqual(m.shown.map(\.delivery), [.sent])
+        let later = try model(); XCTAssertEqual(later.outbox.items.map(\.draft.text), ["Please keep me"], "it is still there after quitting")
+        link.on = true; await later.refresh(); XCTAssertNil(later.problem); XCTAssertEqual(later.shown.map(\.body), ["Please keep me"]); XCTAssertEqual(try model().typed, "")
     }
     func testARetryAfterALostAnswerIsStoredOnce() async throws {
-        let m = try model(); link.loseAnswer = true; m.typed = "Only once"; await m.deliver(); XCTAssertEqual(m.typed, "Only once")
-        link.loseAnswer = false; await m.deliver(); XCTAssertEqual(m.shown.map(\.body), ["Only once"])
+        let m = try model(); link.loseAnswer = true; m.typed = "Only once"; await m.deliver(); XCTAssertEqual(m.outbox.items.count, 1)
+        link.loseAnswer = false; await m.refresh(); XCTAssertEqual(m.shown.map(\.body), ["Only once"])
         link.loseAnswer = true; m.typed = "Before"; await m.deliver(); link.loseAnswer = false; m.typed = "After the edit"; await m.deliver()
         XCTAssertEqual(m.shown.map(\.body), ["Only once", "Before", "After the edit"], "an edited retry is a new message, never lost")
     }

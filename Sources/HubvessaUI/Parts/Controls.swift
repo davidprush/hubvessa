@@ -87,9 +87,11 @@ struct Field: View {
     let hint: String, mono: Bool
     @Binding var text: String
     var submit: () -> Void
-    init(_ hint: String, _ text: Binding<String>, mono: Bool = true, submit: @escaping () -> Void = {}) { self.hint = hint; _text = text; self.mono = mono; self.submit = submit }
+    @FocusState private var own: Bool
+    private let focus: FocusState<Bool>.Binding?
+    init(_ hint: String, _ text: Binding<String>, mono: Bool = true, focus: FocusState<Bool>.Binding? = nil, submit: @escaping () -> Void = {}) { self.hint = hint; _text = text; self.mono = mono; self.focus = focus; self.submit = submit }
     var body: some View {
-        TextField("", text: $text, prompt: Text(hint).foregroundStyle(p.mu)).textFieldStyle(.plain).font(mono ? p.label(12) : .ui(12.5)).foregroundStyle(p.tx).onSubmit(submit).accessibilityLabel(hint)
+        TextField("", text: $text, prompt: Text(hint).foregroundStyle(p.mu)).textFieldStyle(.plain).font(mono ? p.label(12) : .ui(12.5)).foregroundStyle(p.tx).focused(focus ?? $own).onSubmit(submit).accessibilityLabel(hint)
             .padding(.horizontal, 10).frame(height: 28).background(RoundedRectangle(cornerRadius: p.native ? 7 : 5).fill(p.field)).overlay(RoundedRectangle(cornerRadius: p.native ? 7 : 5).strokeBorder(p.native ? p.bd : p.bs, lineWidth: p.hair))
     }
 }

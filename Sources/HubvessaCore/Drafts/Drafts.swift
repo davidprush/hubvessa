@@ -16,4 +16,6 @@ public struct Draft: Codable, Equatable, Sendable {
 public struct Drafts: Codable, Equatable, Sendable {
     public var by: [String: Draft] = [:]
     public init() {}
+    /// Every attached file that a draft still holds, by id.
+    public var fileIDs: Set<String> { Set(by.values.flatMap(\.files).map(\.id)) }
 }

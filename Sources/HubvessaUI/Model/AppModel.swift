@@ -25,6 +25,18 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     @Published var focus: String?            // the message to bring into view
     @Published var drafts: Drafts
     @Published var sending: Message?
+    @Published var outbox: Outbox            // messages that wait for HubMachine, oldest first
+    @Published var flying: String?           // the queued message being sent now
+    @Published var flushing = false
+    @Published var kinds: Set<SearchKind> = [] // what a search is narrowed to
+    @Published var searchNote: String?
+    @Published var searchWanted = false      // ⌘F was pressed and the field does not have the keyboard yet
+    @Published var switcher: SwitcherState?
+    @Published var libraryWork = LibraryWork.idle
+    @Published var libraryLast: LibraryResult?
+    @Published var libraryCheck: LibraryCheck?
+    @Published var libraryProblem: String?
+    var libraryTask: Task<Void, Never>?, libraryRun = 0, lastPin: String?
     @Published var problem: String?          // shown above the composer until the next try
     @Published var said: String?             // a short confirmation in the status bar
     @Published var fetching: Set<String> = []
@@ -85,7 +97,7 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     public init(files: LocalFiles, mac: String = ThisMac.name, connect: @escaping (Address) -> any Hub = { HubLink($0) }, announce: @escaping @MainActor (Message, String) -> Void = { _, _ in }) {
         self.files = files; self.mac = mac; self.connect = connect; self.announce = announce
         let p = files.load("settings.json", Preferences())
-        prefs = p; drafts = files.load("drafts.json", Drafts()); saved = files.load("downloads.json", []); hub = connect(p.address)
+        prefs = p; drafts = files.load("drafts.json", Drafts()); outbox = Self.keptOutbox(files); libraryLast = files.load("library.json", nil); saved = files.load("downloads.json", []); hub = connect(p.address)
     }
     var palette: Palette { .of(prefs.look, macIsDark: dark) }
     var themeName: String { prefs.look == .system ? "System · macOS \(dark ? "dark" : "light")" : palette.name }
@@ -100,7 +112,7 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     /// Looks for new messages every few seconds while the window's app runs, and less often while HubMachine is away.
     public func start() {
         guard loop == nil else { return }
-        clearPasted()
+        clearPasted(); clearOutboxFiles()
         loop = Task { [weak self] in
             while !Task.isCancelled { await self?.refresh(); await self?.lookAtHub(); try? await Task.sleep(for: .seconds(self?.online == true ? 4 : 15)) }
         }

@@ -2,7 +2,7 @@
 import Foundation
 
 extension MessageStore {
-    private func part(_ id: String) throws -> URL {
+    func part(_ id: String) throws -> URL {
         guard UUID(uuidString: id) != nil else { throw HubError("The attachment id is not valid.") }
         return folder.appending(path: "incoming/\(id).part")
     }

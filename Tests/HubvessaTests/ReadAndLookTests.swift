@@ -21,7 +21,7 @@ extension WindowTests {
     }
     func keep(_ r: NSBitmapImageRep, _ name: String) throws {
         guard let out = ProcessInfo.processInfo.environment["HUBVESSA_RETINA"] else { return }
-        try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true); try r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/v070-\(name).png"))
+        try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true); try r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/v100-\(name).png"))
     }
     /// Solid squares in the theme's cyan, 7 points on a side: what used to stand before every section title.
     func squares(_ r: NSBitmapImageRep, _ p: Palette) -> [CGPoint] {
@@ -120,7 +120,7 @@ extension WindowTests {
         try await settle(v, 20); XCTAssertEqual(m.shown.count, 290); XCTAssertLessThan(MarkdownCache.shared.count, 120, "only messages near the window are built"); XCTAssertGreaterThan(MarkdownCache.shared.count, 4); XCTAssertLessThan(try below(v), 3, "opens at the end")
         m.typed = "The newest one"; await m.deliver(); try await settle(v, 40); XCTAssertEqual(m.shown.last?.body, "The newest one"); XCTAssertLessThan(try below(v), 3, "sending goes to the end")
         try hub.add(message("# Reply\n\n" + String(repeating: "A long answer. ", count: 80), .strategist)); await m.refresh(); try await settle(v, 40); XCTAssertLessThan(try below(v), 3, "a reply goes to the end")
-        let old = m.shown[40]; m.reveal(old); try await settle(v, 50); XCTAssertEqual(m.focus, old.id)
+        let old = m.shown[40]; m.reveal(old); try await until("outlined", v) { m.focus == old.id }; try await settle(v, 25); XCTAssertEqual(m.focus, old.id)
         // The message being looked at has an outline; it must be inside the conversation, near its middle.
         let r = bitmap(v, 1), c = NSColor(m.palette.tx).usingColorSpace(.sRGB)!; var rows: [Int] = []
         for y in 130..<560 { var run = 0, best = 0; for x in 265..<840 { let a = r.colorAt(x: x, y: y)!; if abs(a.redComponent - c.redComponent) < 0.12, abs(a.blueComponent - c.blueComponent) < 0.12 { run += 1; best = max(best, run) } else { run = 0 } }; if best > 60 { rows.append(y) } }

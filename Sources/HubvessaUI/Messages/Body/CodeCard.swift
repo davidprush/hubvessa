@@ -15,7 +15,7 @@ struct CodeCard: View {
     @State private var copied = false
     @State private var clear: Task<Void, Never>?
     var body: some View {
-        let ink = CodeInk(p), r: CGFloat = p.native ? 9 : 4
+        let ink = CodeInk(p), r: CGFloat = p.native ? 9 : 4, paste = PasteBlock(block), copyTitle = paste == nil ? "Copy" : "Copy paste block"
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 HStack(spacing: 5) { if block.language.isShell { Text("$").foregroundStyle(ink.color(.string)) }; Text(block.language.title).foregroundStyle(ink.text) }
@@ -23,13 +23,18 @@ struct CodeCard: View {
                 Button { wrap.toggle() } label: { Text(wrap ? "Scroll" : "Wrap").font(.ui(12)).foregroundStyle(ink.soft).padding(.vertical, 3).contentShape(Rectangle()) }
                     .buttonStyle(.plain).fixedSize().help(wrap ? "Keep long lines on one line" : "Wrap long lines").accessibilityLabel(wrap ? "Scroll long lines" : "Wrap long lines")
                 Spacer(minLength: 0)
-                Button(action: copy) {
+                if let paste {
+                    HStack(spacing: 4) { Image(systemName: "number").font(.system(size: 8.5, weight: .bold)); Text(paste.badge).font(.system(size: 10.5, weight: .medium, design: .monospaced)) }
+                        .foregroundStyle(ink.soft).padding(.horizontal, 7).padding(.vertical, 2.5).overlay(Capsule().strokeBorder(ink.line, lineWidth: p.native ? 0.75 : 1)).fixedSize()
+                        .help("SHA-256 of exactly what is copied:\n\(paste.sha256)").accessibilityElement(children: .ignore).accessibilityLabel("SHA-256 \(paste.sha256)")
+                }
+                Button { copy(paste) } label: {
                     HStack(spacing: 5) {
                         if !copied { Image(systemName: "doc.on.doc").font(.system(size: 10.5)) }
-                        Text(copied ? "Copied ✓" : block.language.copyTitle).font(.ui(12, .medium))
+                        Text(copied ? "Copied ✓" : copyTitle).font(.ui(12, .medium))
                     }.foregroundStyle(copied ? ink.color(.string) : ink.text).padding(.horizontal, 9).padding(.vertical, 3)
                         .background(RoundedRectangle(cornerRadius: p.control).fill(ink.back.opacity(0.7))).overlay(RoundedRectangle(cornerRadius: p.control).strokeBorder(ink.line, lineWidth: p.hair)).contentShape(Rectangle())
-                }.buttonStyle(.plain).fixedSize().accessibilityLabel(copied ? "Copied" : block.language.copyTitle)
+                }.buttonStyle(.plain).fixedSize().accessibilityLabel(copied ? "Copied" : copyTitle)
             }.padding(.leading, 11).padding(.trailing, 6).frame(height: 32).background(ink.bar)
             ink.line.frame(height: p.hair)
             Group {
@@ -46,8 +51,9 @@ struct CodeCard: View {
     static func colored(_ t: [CodeToken], _ ink: CodeInk) -> AttributedString {
         t.reduce(into: AttributedString()) { out, k in var a = AttributedString(k.text); a.foregroundColor = ink.color(k.kind); out += a }
     }
-    private func copy() {
-        guard Clip.copy(block.code, to: board) else { return }
+    /// For a paste block, Copied is shown only when what is on the clipboard has the hash in the badge.
+    private func copy(_ paste: PasteBlock?) {
+        guard Clip.copy(block.code, to: board), paste?.isExactly(board.string(forType: .string)) ?? true else { return }
         copied = true; clear?.cancel()
         clear = Task { try? await Task.sleep(for: .seconds(1.5)); if !Task.isCancelled { copied = false } }
     }

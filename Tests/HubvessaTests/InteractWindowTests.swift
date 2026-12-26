@@ -86,7 +86,7 @@ extension WindowTests {
         m.reply(to: m.shown[0]); m.saveDrafts(); let later = try model(); later.hub = link; await later.refresh(); XCTAssertEqual(later.draft.replyTo, id["plan"]); XCTAssertEqual(later.draft.quote?.name, "Strategist"); XCTAssertEqual(later.typed, "Roses first")
         await later.deliver(); XCTAssertNil(later.problem); let kept = try XCTUnwrap(later.shown.last); XCTAssertEqual(kept.replyTo, id["plan"]); XCTAssertEqual(kept.quote?.text, "Spring plan"); XCTAssertNil(later.draft.replyTo); XCTAssertEqual(try hub.find(id["plan"]!)?.delivery, .replied)
         later.reply(to: kept); later.typed = "I mean the red ones"; await later.deliver(); XCTAssertNil(later.problem); XCTAssertEqual(later.shown.last?.quote?.from, .owner); XCTAssertEqual(try hub.find(kept.id)?.delivery, .stored)
-        link.on = false; later.reply(to: kept); later.typed = "offline"; await later.deliver(); XCTAssertEqual(later.draft.replyTo, kept.id, "a message that did not go keeps its reply")
+        link.on = false; later.reply(to: kept); later.typed = "offline"; await later.deliver(); XCTAssertEqual(later.outbox.items.first?.draft.replyTo, kept.id, "a message that waits keeps its reply"); XCTAssertEqual(later.shown.last?.quote?.text, kept.body)
     }
     func testAQuoteLeadsToItsOriginalEvenWhenItIsOld() async throws {
         let m = try model(); let first = try hub.add(message("The very first note")); for i in 0..<330 { try hub.add(message("Note \(i)", i % 2 == 0 ? .owner : .strategist)) }; try hub.add(message("About that", .strategist, to: first.id)); await m.refresh()

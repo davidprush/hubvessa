@@ -24,5 +24,4 @@ public enum CodeLanguage: String, CaseIterable, Sendable { case zsh, bash, shell
     public var title: String { switch self { case .zsh: "Zsh"; case .bash: "Bash"; case .shell: "Shell"; case .swift: "Swift"; case .json: "JSON"; case .python: "Python"; case .markdown: "Markdown"; case .diff: "Diff"; case .other: "Code" } }
     /// What the badge reads as a whole.
     public var badge: String { isShell ? "$ \(title)" : title }
-    public var copyTitle: String { isShell ? "Copy paste block" : "Copy" }
 }

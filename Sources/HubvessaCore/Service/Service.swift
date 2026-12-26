@@ -26,7 +26,7 @@ public struct Service: Sendable {
             case .read: r.count = try store.markRead(by: side, thread: q.thread, through: q.through)
             case .flag: try store.flag(q.id ?? "", pinned: q.pinned, decision: q.decision)
             case .react: r.message = try store.react(q.id ?? "", q.emoji ?? "", by: side, name: q.name ?? (side == .owner ? ThisMac.person : "Strategist"), on: q.on)
-            case .search: r.found = try store.search(q.text ?? "")
+            case .search: r.found = try store.search(q.text ?? "", kinds: q.kinds ?? []); if q.kinds != nil { r.narrowed = true }
             case .records: let a = try Records.read(hub, store); r.mark = a.mark; if r.mark != q.mark { r.records = a }
             case .history: r.entries = try Entry.find(q.text ?? "", hub, store)
             case .list: r.listing = try hub.list(q.path ?? "")
@@ -34,6 +34,7 @@ public struct Service: Sendable {
             case .piece: r.data = try hub.piece(q.path ?? "", offset: q.offset ?? 0, length: q.limit ?? 1 << 19)
             case .find: r.hits = hub.find(q.text ?? "", in: q.path ?? "")
             case .telemetry: r.telemetry = gauge(hub)
+            case .library: if let id = q.id { r.data = try store.copyPiece(id, offset: q.offset ?? 0, length: q.limit ?? 1 << 19) } else { r.attachment = try store.makeCopy() }
             case .plans, .proposals, .propose, .approve, .reject:
                 let store = ProposalStore(hub: hub)
                 if q.op == .plans || q.op == .proposals { store.recover() }

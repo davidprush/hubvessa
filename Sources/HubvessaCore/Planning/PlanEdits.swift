@@ -403,7 +403,7 @@ public struct ProposalStore: Sendable {
             return p
         }
     }
-    /// The owner rejects: the proposal is marked, and the roadmap and plans stay as they are.
+    /// the owner rejects: the proposal is marked, and the roadmap and plans stay as they are.
     @discardableResult public func reject(_ id: String, at: Double = Date().timeIntervalSince1970) throws -> PlanProposal {
         try changing { dir in
             var a = all(); let i = try waiting(id, in: a)
@@ -417,7 +417,7 @@ public struct ProposalStore: Sendable {
         guard a[i].state == .waiting else { throw HubError("That proposal was already \(a[i].state.word).") }
         return i
     }
-    /// The owner approves: only now is the file written, and only if it is unchanged since the proposal was made.
+    /// the owner approves: only now is the file written, and only if it is unchanged since the proposal was made.
     @discardableResult public func approve(_ id: String, at: Double = Date().timeIntervalSince1970) throws -> PlanProposal { try approving(id, at: at) }
     /// The file and the proposal's new state are both written out in full first, so a full disk or a protected folder is found
     /// before anything changes. Then the file is swapped in and the state renamed into place; if that rename fails, the file is

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds dist/Hubvessa.dmg and its SHA-256. Needs Xcode's Swift 6.2 or later. No administrator rights are used.
+# Builds dist/Hubvessa.dmg and its SHA-256, or in the folder named by HUBVESSA_DIST. Needs Xcode's Swift 6.2 or later. No administrator rights are used.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
@@ -11,8 +11,9 @@ swift build $flags --product Hubvessa
 swift build $flags --product hubvessactl
 bin="$(swift build $flags --show-bin-path)"
 
-app="dist/Hubvessa.app"
-rm -rf dist
+dist="${HUBVESSA_DIST:-dist}"
+app="$dist/Hubvessa.app"
+rm -rf "$app" "$dist/Hubvessa.dmg" "$dist/Hubvessa.dmg.sha256"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
 cp "$bin/Hubvessa" "$app/Contents/MacOS/Hubvessa"
 cp "$bin/hubvessactl" "$app/Contents/Helpers/hubvessactl"
@@ -51,6 +52,6 @@ cp -R "$app" "$stage/"
 cp README.md LICENSE NOTICE "$stage/"
 cp -R LICENSES "$stage/LICENSES"
 ln -s /Applications "$stage/Applications"
-hdiutil create -volname Hubvessa -srcfolder "$stage" -fs HFS+ -format UDZO -ov dist/Hubvessa.dmg
-hdiutil verify dist/Hubvessa.dmg
-(cd dist && shasum -a 256 Hubvessa.dmg | tee Hubvessa.dmg.sha256)
+hdiutil create -volname Hubvessa -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dist/Hubvessa.dmg"
+hdiutil verify "$dist/Hubvessa.dmg"
+(cd "$dist" && shasum -a 256 Hubvessa.dmg | tee Hubvessa.dmg.sha256)

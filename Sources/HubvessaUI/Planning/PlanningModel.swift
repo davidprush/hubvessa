@@ -45,7 +45,7 @@ extension AppModel {
             say("Proposal sent. Nothing is written until you approve it.")
         } catch { planningProblem = error.localizedDescription; planningProblemHeld = true }
     }
-    /// The owner decides. Approve writes the change; reject writes nothing to the roadmap or plans.
+    /// the owner decides. Approve writes the change; reject writes nothing to the roadmap or plans.
     func decide(_ p: PlanProposal, approve: Bool) {
         clearPlanningProblem()
         dialog = Dialog(title: approve ? "Approve this proposal?" : "Reject this proposal?",

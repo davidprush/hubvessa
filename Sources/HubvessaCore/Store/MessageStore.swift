@@ -136,10 +136,4 @@ public final class MessageStore: @unchecked Sendable {
             return s
         }
     }
-    /// Plain full-text search. Every word must appear; the last one may be unfinished.
-    public func search(_ text: String, limit: Int = 100) throws -> [Message] {
-        let w = text.split(whereSeparator: \.isWhitespace).map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"*" }
-        guard !w.isEmpty else { return [] }
-        return try locked { try messages("JOIN words ON words.id=m.id WHERE words MATCH ? ORDER BY m.seq DESC LIMIT ?", [.text("body:(" + w.joined(separator: " AND ") + ")"), .int(limit)]) }
-    }
 }

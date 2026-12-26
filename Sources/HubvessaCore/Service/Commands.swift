@@ -20,7 +20,11 @@ public enum ShellCommands {
                                             show "Strategist is working…" in the app, for 600 seconds unless --ttl says otherwise
           activity clear THREAD [--json]    stop showing it; storing a message there as Strategist does that too
           get ATTACHMENT-ID --to FOLDER     copy an attachment out and check its SHA-256
-          search WORDS                      plain full-text search
+          search [WORDS] [--type KIND]      plain full-text search; KIND is code, images, decisions, questions or pinned, and may repeat
+          export --out FOLDER [--include PARTS] [--zip] [--json]
+                                            copy the library into FOLDER and check every file's SHA-256; it only reads the store and the hub
+                                            PARTS: messages,attachments,plans,roadmap,skills,metadata (all unless given)
+          export --verify FOLDER [--json]   check an earlier export against its SHA256SUMS.txt; nothing is written
           serve                             answer the Hubvessa app over standard input and output
 
         TEXT may be - to read it from standard input. Short ids (the first 8 characters) are fine.
@@ -28,7 +32,7 @@ public enum ShellCommands {
         """
     /// Returns what to print. Throws a readable error.
     public static func run(_ args: [String], store open: () throws -> MessageStore, input: () -> Data = { FileHandle.standardInput.readDataToEndOfFile() }) throws -> String {
-        var words: [String] = [], attach: [String] = [], cites: [String] = [], side = Side.strategist, json = false, all = false, decision = false, limit = 40, to: String?, quoting: String?, ttl = Activity.usual
+        var words: [String] = [], attach: [String] = [], cites: [String] = [], side = Side.strategist, json = false, all = false, decision = false, limit = 40, to: String?, quoting: String?, ttl = Activity.usual, kinds: [SearchKind] = [], out: String?, include: String?, zip = false, verify = false
         var i = 1, plain = false
         func value(_ o: String) throws -> String { i += 1; guard i < args.count else { throw HubError("\(o) needs a value.") }; return args[i] }
         while i < args.count {
@@ -42,6 +46,11 @@ public enum ShellCommands {
                 case "--attach": attach.append(try value(a))
                 case "--cite": cites.append(try value(a))
                 case "--to": to = try value(a)
+                case "--type": let v = try value(a); guard let k = SearchKind(rawValue: v.lowercased()) else { throw HubError("--type takes \(SearchKind.allCases.map(\.rawValue).joined(separator: ", ")), not \(v).") }; kinds.append(k)
+                case "--out": out = try value(a)
+                case "--include": include = try value(a)
+                case "--zip": zip = true
+                case "--verify": verify = true
                 case "--reply-to": quoting = try value(a)
                 case "--ttl": guard let n = Double(try value(a)) else { throw HubError("--ttl needs a number of seconds.") }; ttl = n
                 case "--limit": guard let n = Int(try value(a)), n > 0 else { throw HubError("--limit needs a number.") }; limit = n
@@ -52,6 +61,11 @@ public enum ShellCommands {
             i += 1
         }
         guard let verb = args.first, !["help", "--help", "-h"].contains(verb) else { return help }
+        func place(_ p: String) -> URL { URL(fileURLWithPath: (p as NSString).expandingTildeInPath) }
+        if verb == "export", verify, out == nil {
+            guard words.count == 1 else { throw HubError("Use: hubvessactl export --verify FOLDER") }
+            return try checked(LibrarySums.check(place(words[0])), json)
+        }
         let s = try open()
         let proposals = ProposalStore(s.folder.deletingLastPathComponent()); proposals.recover()
         func body(_ w: ArraySlice<String>) -> String { w.first == "-" ? String(decoding: input(), as: UTF8.self).trimmingCharacters(in: .newlines) : w.joined(separator: " ") }
@@ -114,10 +128,29 @@ public enum ShellCommands {
             try FileManager.default.copyItem(at: s.path(a), to: out)
             guard try Checksum.of(file: out) == a.sha256 else { try? FileManager.default.removeItem(at: out); throw HubError("\(a.name) does not match its SHA-256, so it was not kept.") }
             return "\(out.path)\nsha256 \(a.sha256) checked"
-        case "search": let m = try s.search(words.joined(separator: " ")); return json ? try encoded(m) : m.isEmpty ? "No matches." : m.map { text($0, s) }.joined(separator: "\n\n")
+        case "export":
+            guard let out, words.isEmpty else { throw HubError("Use: hubvessactl export --out FOLDER [--include PARTS] [--zip], or hubvessactl export --verify FOLDER") }
+            let order = LibraryOrder(to: place(out), parts: try include.map(LibraryPart.list) ?? Set(LibraryPart.allCases), zip: zip), link = LocalHub(Service(s, as: .owner, wake: { .unknown }))
+            let r = try waiting { try await Library.export(order, over: link) }
+            if verify { _ = try checked(LibrarySums.check(URL(fileURLWithPath: r.folder)), false) }
+            if json { return try encoded(r) }
+            return (["exported \(r.check.files) files, \(r.check.bytes) bytes, to \(r.folder)", r.check.line] + (r.zip.map { ["zip \($0)", "sha256 \(r.zipSHA256 ?? "")"] } ?? []) + (r.kept.map { ["an earlier export had changes and was kept at \($0)"] } ?? []) + r.leftOut.map { "left out \($0)" }).joined(separator: "\n")
+        case "search": let m = try s.search(words.joined(separator: " "), kinds: kinds); return json ? try encoded(m) : m.isEmpty ? "No matches." : m.map { text($0, s) }.joined(separator: "\n\n")
         default: throw HubError("Unknown command \(verb). Run hubvessactl help.")
         }
     }
+    /// Says how a check went. One that failed is an error, so a script notices.
+    private static func checked(_ c: LibraryCheck, _ json: Bool) throws -> String {
+        guard c.ok else { throw HubError(([c.line + "."] + c.details).joined(separator: "\n")) }
+        return json ? try encoded(c) : c.line
+    }
+    /// Lets this one-command process wait for the export, which is written for the app's connection.
+    private static func waiting<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) throws -> T {
+        let done = DispatchSemaphore(value: 0), box = Box<T>()
+        Task.detached { do { box.value = .success(try await work()) } catch { box.value = .failure(error) }; done.signal() }
+        done.wait(); return try box.value!.get()
+    }
+    private final class Box<T>: @unchecked Sendable { var value: Result<T, any Error>? }
     private struct Marked: Encodable { let marked: Int, threads: [String], ids: [String] }
     static func stamp(_ t: Double) -> String { let f = ISO8601DateFormatter(); f.timeZone = .current; return f.string(from: Date(timeIntervalSince1970: t)) }
     static func encoded<T: Encodable>(_ v: T) throws -> String { let e = JSONEncoder(); e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]; return String(decoding: try e.encode(v), as: UTF8.self) }

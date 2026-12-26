@@ -13,6 +13,7 @@ extension AppModel {
     var shown: [Message] {
         var m = snap.messages.filter { $0.thread == thread }
         if let s = sending, s.thread == thread, !m.contains(where: { $0.id == s.id }) { m.append(s) }
+        for q in outbox.items where q.thread == thread && !m.contains(where: { $0.id == q.id }) { m.append(q.message) }
         switch showing { case .all: return m; case .files: return m.filter { !$0.files.isEmpty }; case .decisions: return m.filter(\.decision) }
     }
     var threadFiles: [Attachment] { snap.messages.filter { $0.thread == thread }.flatMap(\.files) }
@@ -26,7 +27,9 @@ extension AppModel {
 
     // MARK: Looking
 
-    func refresh() async {
+    /// Looks for what is new, and sends what waited as soon as HubMachine answers.
+    func refresh() async { await lookForNew(); await flush() }
+    func lookForNew() async {
         if busy { again = true; return }
         busy = true; defer { busy = false }
         repeat {
@@ -51,27 +54,8 @@ extension AppModel {
         if let seen, prefs.notify { for c in s.threads { if let m = c.newest, m.seq > (seen[c.id] ?? 0), m.read == nil { announce(m, c.title) } } }
         seen = last
     }
-    func open(_ t: String) { found = nil; query = ""; guard t != thread else { return }; thread = t; limit = 300; problem = nil; focus = nil; acting = nil; jumpTask?.cancel(); Task { await refresh() } }
-    func reveal(_ m: Message) {
-        found = nil; query = ""; showing = .all; jumpTask?.cancel(); acting = nil
-        if thread != m.thread { thread = m.thread; limit = 300; problem = nil }
-        Task {
-            await refresh()
-            if !snap.messages.contains(where: { $0.id == m.id }) { limit = 1_000_000; await refresh() }
-            focus = m.id
-        }
-    }
+    func open(_ t: String) { clearSearch(); guard t != thread else { return }; thread = t; limit = 300; problem = nil; focus = nil; acting = nil; jumpTask?.cancel(); Task { await refresh() } }
     func showEarlier() { limit += 300; Task { await refresh() } }
-    func search() {
-        searchTask?.cancel()
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { found = nil; return }
-        searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(250)); guard !Task.isCancelled else { return }
-            var r = Request(.search); r.text = q
-            do { let f = try await hub.call(r).found; if !Task.isCancelled { found = f ?? [] } } catch { if !Task.isCancelled { found = nil; problem = "Search needs HubMachine. \(error.localizedDescription)" } }
-        }
-    }
     func markRead() {
         guard let last = snap.messages.last?.seq, snap.messages.last?.thread == thread else { return }
         var q = Request(.read); q.thread = thread; q.through = last
@@ -90,20 +74,20 @@ extension AppModel {
     func deliver() async {
         guard canSend else { return }
         let t = thread; var d = draft; d.willTry(); drafts.by[t] = d; saveDrafts(); problem = nil; showing = .all
+        // Behind others that wait, or without a connection, it joins the queue at once.
+        if outbox.next != nil { park(d, in: t); await refresh(); return }
+        if case .offline = link { park(d, in: t); await refresh(); return }
         var m = Message(id: d.id, thread: t, from: .owner, name: me, body: d.text.trimmingCharacters(in: .whitespacesAndNewlines), replyTo: d.replyTo, decision: d.decision)
         m.quote = d.quote; sending = m
         do {
-            for f in d.files { m.files.append(try await Transfer.send(URL(fileURLWithPath: f.path), id: f.id, over: hub)) }
-            var q = Request(.send); q.message = m
-            guard let kept = try await hub.call(q).message else { throw HubError("HubMachine did not confirm the message.") }
+            let kept = try await transmit(m, d) { self.sending = $0 }
             if snap.messages.last?.thread == t || snap.messages.isEmpty, t == thread, !snap.messages.contains(where: { $0.id == kept.id }) { snap.messages.append(kept) }
-            drafts.by[t] = nil; saveDrafts(); clearPasted(); sending = nil
+            drafts.by[t] = nil; saveDrafts(); clearPasted(); clearOutboxFiles(); sending = nil
             await refresh()
-        } catch {
+        } catch let e as Unreachable { sending = nil; link = .offline(e.localizedDescription); park(d, in: t) }
+        catch {
             sending = nil
-            if error is Unreachable { link = .offline(error.localizedDescription) }
-            let kept = "\(error.localizedDescription) Your message is kept here."
-            if t == thread { problem = kept } else { say("The message in \(t) was not sent. It is kept there.") }
+            if t == thread { problem = "\(error.localizedDescription) Your message is kept here." } else { say("The message in \(t) was not sent. It is kept there.") }
         }
     }
 
