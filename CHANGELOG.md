@@ -1,6 +1,11 @@
 # Changelog
 
-This is the public edition. It is the same app as the private 1.0.0, with the machine and assistant names replaced by HubMachine and Strategist.
+This is the public edition. It is the same app as the private 1.0.1, with the machine and assistant names replaced by HubMachine and Strategist.
+
+## 1.0.1, read when looked at
+
+- Messages: opening a conversation, coming back to the Messages tab, or bringing Hubvessa to the front marks the open conversation read, and so does a reply that arrives while it is being looked at. The sidebar badge and the UNREAD count in the status bar clear at once, and HubMachine is told with the same mark-read request as before. Other conversations keep their unread badges, and nothing is marked while Hubvessa is behind another app, hidden, or showing another tab.
+- Messages: the Mark read button in the upper right and ⇧⌘U still mark the open conversation read by hand.
 
 ## 1.0.0, own the library
 

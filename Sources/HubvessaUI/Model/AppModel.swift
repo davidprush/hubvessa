@@ -13,7 +13,7 @@ enum LinkState: Equatable, Sendable { case looking, online, offline(String) }
 struct Dialog { var title: String, text: String, ok: String, bad = false, single = false, action: (() -> Void)? }
 
 @MainActor public final class AppModel: ObservableObject {
-    @Published var tab = Tab.messages { didSet { if tab != oldValue, tab.reads { hubProblem = nil; Task { await lookAtHub() } } } }
+    @Published var tab = Tab.messages { didSet { if tab != oldValue, tab.reads { hubProblem = nil; Task { await lookAtHub() } }; if tab != oldValue, tab == .messages { autoMarkRead() } } }
     @Published var prefs: Preferences
     @Published var dark = true               // the Mac's own appearance, for the System theme
     @Published var link = LinkState.looking
@@ -87,6 +87,8 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     let files: LocalFiles, mac: String, announce: @MainActor (Message, String) -> Void
     let connect: (Address) -> any Hub
     var hub: any Hub
+    /// 1.0.1: whether the person can see the window, and the mark-read requests on their way or refused, by conversation and message.
+    var watching = false, marking: Set<String> = [], markedFailed: Set<String> = []
     var seen: [String: Int]?, busy = false, again = false, loop: Task<Void, Never>?, searchTask: Task<Void, Never>?, saveTask: Task<Void, Never>?, jumpTask: Task<Void, Never>?
     var finder: Finder?
     /// Changes when the address does, so an answer from the old one is ignored.

@@ -43,6 +43,7 @@ extension AppModel {
                 guard r == round else { again = true; continue }
                 if let s = a.snapshot { if t == thread { snap = s; loaded = "\(t)|\(q.limit!)" } else { again = true }; notice(s) }
                 if link != .online { link = .online }
+                autoMarkRead()
                 let w = a.wake.flatMap(Wake.init); if wake != w { wake = w }
                 let now = a.activity ?? [:]; if doing != now { doing = now }
             } catch { guard r == round else { again = true; continue }; link = .offline(error.localizedDescription) }
@@ -54,7 +55,8 @@ extension AppModel {
         if let seen, prefs.notify { for c in s.threads { if let m = c.newest, m.seq > (seen[c.id] ?? 0), m.read == nil { announce(m, c.title) } } }
         seen = last
     }
-    func open(_ t: String) { clearSearch(); guard t != thread else { return }; thread = t; limit = 300; problem = nil; focus = nil; acting = nil; jumpTask?.cancel(); Task { await refresh() } }
+    /// Choosing the conversation that is already open looks at it again, so it is marked read if it has something new.
+    func open(_ t: String) { markedFailed = []; if t == thread { autoMarkRead() }; clearSearch(); guard t != thread else { return }; thread = t; limit = 300; problem = nil; focus = nil; acting = nil; jumpTask?.cancel(); Task { await refresh() } }
     func showEarlier() { limit += 300; Task { await refresh() } }
     func markRead() {
         guard let last = snap.messages.last?.seq, snap.messages.last?.thread == thread else { return }

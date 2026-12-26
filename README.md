@@ -2,7 +2,7 @@
 
 A native macOS app for texting with Strategist through HubMachine and for looking at the plan, the files and the builds there, without a browser. It runs on any Apple Silicon Mac with macOS 15 or later.
 
-Current version: 1.0.0, build 15.
+Current version: 1.0.1, build 16.
 
 ![Hubvessa 1.0.0, Messages tab in Dark, with made-up messages](docs/screenshots/v100-conversation-dark.png)
 
@@ -10,7 +10,7 @@ The screenshots use made-up sample data only. Those that start with `v100-` show
 
 **HubMachine** is the name used here for the always-on Mac that keeps the messages and the project files, and **Strategist** is the assistant that reads and answers them from a shell there. Both are placeholders; you choose the real address and account in Settings, Connection.
 
-This is 1.0.0. Messages and Settings work; Roadmap, Today, History, Files, Telemetry, Rules and Skills can be viewed, searched and downloaded; the 3D Metal view and the Graph show the fleet, projects, processes and how they relate, read-only; and Planning lets you propose edits to the roadmap and daily plans, which are written only after you approve them. Everything in it can be exported to a folder that you can read without the app and without HubMachine.
+This is 1.0.1. Opening a conversation marks it read. Messages and Settings work; Roadmap, Today, History, Files, Telemetry, Rules and Skills can be viewed, searched and downloaded; the 3D Metal view and the Graph show the fleet, projects, processes and how they relate, read-only; and Planning lets you propose edits to the roadmap and daily plans, which are written only after you approve them. Everything in it can be exported to a folder that you can read without the app and without HubMachine.
 
 ## Contents
 
@@ -34,6 +34,7 @@ This is 1.0.0. Messages and Settings work; Roadmap, Today, History, Files, Telem
 ## Features
 
 - **Messages** with replies, attachments, decisions, search, reactions, replies to one message, and a state for each message.
+- **Read when looked at:** opening a conversation, coming back to Messages or to the front, and a reply that arrives while it is being looked at mark the open conversation read. Other conversations keep their unread badges. The Mark read button stays.
 - **Own the library**: export everything to a folder you can read without the app and without HubMachine, with a SHA-256 for every file.
 - **Search filters, pinned-message jump, decision receipts, a quick switcher, and an offline compose queue.**
 - **A read-only hub**: Roadmap, Today, History, Files, Telemetry, Rules and Skills, with checked downloads.
@@ -213,7 +214,7 @@ A built app also carries the helper at `Hubvessa.app/Contents/Helpers/hubvessact
 
 ## Set up a desk Mac
 
-1. Download `Hubvessa-1.0.0-public.dmg` and `SHA256SUMS.txt` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS.txt`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
+1. Download `Hubvessa-1.0.1-public.dmg` and `SHA256SUMS.txt` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS.txt`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
 2. In Settings, Connection, choose Find and pick HubMachine, or choose SSH and type a name, address or ssh alias.
 3. Enter the account that keeps the messages, then press Test connection.
 
