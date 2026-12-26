@@ -112,7 +112,7 @@ struct Bubble: View {
             VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
                 VStack(alignment: .leading, spacing: 5) {
                     if let q = m.quote(of: x) { QuoteHeader(quote: q, ink: BubbleInk(p, mine: mine)) { m.jump(to: q.id) } }
-                    if !x.body.isEmpty { MessageBody(id: x.id, text: x.body, mine: mine).equatable() }
+                    if !x.body.isEmpty { MessageBody(id: x.id, text: x.body, mine: mine).equatable().environment(\.handoff, Handoff(model: m, message: x)) }
                     if !pictures.isEmpty { GalleryStrip(m: m, files: pictures, width: width - gap - 22) }
                     if !x.cites.isEmpty { Wrap(gap: 3) { ForEach(Array(x.cites.enumerated()), id: \.offset) { _, c in Text(c).font(p.label(10.5, .semibold)).foregroundStyle(tag).padding(.horizontal, 5).padding(.vertical, 1).overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(tag.opacity(0.55), lineWidth: p.native ? 0.75 : 1)) } } }
                     ForEach(others) { f in

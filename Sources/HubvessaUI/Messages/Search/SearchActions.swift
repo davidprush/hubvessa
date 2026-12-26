@@ -30,11 +30,12 @@ extension AppModel {
     func askToSearch() { switcher = nil; tab = .messages; if online { searchWanted = true } else { say("Search needs HubMachine to be connected") } }
 
     /// Scrolls to a message anywhere in the store and outlines it for a moment, opening its conversation and loading older messages when needed.
-    func reveal(_ m: Message) {
+    func reveal(_ m: Message) { reveal(m.id, in: m.thread) }
+    func reveal(_ id: String, in t: String) {
         clearSearch(); showing = .all; acting = nil; tab = .messages; jumpTask?.cancel(); focus = nil
-        let other = thread != m.thread
-        if other { thread = m.thread; limit = 300; problem = nil }
-        jumpTask = Task { if other { await refresh(); await arrived() }; await go(to: m.id) }
+        let other = thread != t
+        if other { thread = t; limit = 300; problem = nil }
+        jumpTask = Task { if other { await refresh(); await arrived() }; await go(to: id) }
     }
     /// Waits for the open conversation, also when a look for another one was already under way.
     func arrived() async { for _ in 0..<50 where !Task.isCancelled && online && loaded != "\(thread)|\(limit)" { try? await Task.sleep(for: .milliseconds(100)) } }

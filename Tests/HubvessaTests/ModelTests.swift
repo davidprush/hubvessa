@@ -62,7 +62,7 @@ final class Switch: Hub, @unchecked Sendable {
     func testFiltersAndTheOtherTabsSayWhatTheyAre() async throws {
         let m = try model(demo: true); await m.refresh(); XCTAssertEqual(m.unread, 2)
         m.showing = .files; XCTAssertEqual(m.shown.count, 1); m.showing = .decisions; XCTAssertEqual(m.shown.count, 1)
-        XCTAssertEqual(Tab.allCases.filter { !$0.works }, [], "every tab works from stage 4"); XCTAssertEqual(Tab.allCases.filter(\.reads), [.roadmap, .planning, .today, .history, .files, .telemetry, .view3D, .graph, .rules, .skills]); XCTAssertEqual(Tab.allCases.count, 12)
+        XCTAssertEqual(Tab.allCases.filter { !$0.works }, [], "every tab works from stage 4"); XCTAssertEqual(Tab.allCases.filter(\.reads), [.roadmap, .planning, .today, .history, .files, .telemetry, .view3D, .graph, .rules, .skills]); XCTAssertEqual(Tab.allCases.count, 13)
     }
     func testThemesAndTheirDefault() async throws {
         XCTAssertEqual(Preferences().look, .system); XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: Data("{}".utf8)).look, .system); XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: Data("{\"look\":\"other\"}".utf8)).look, .system)

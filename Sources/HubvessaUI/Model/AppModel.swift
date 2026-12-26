@@ -2,8 +2,8 @@
 import SwiftUI
 import HubvessaCore
 
-enum Tab: String, CaseIterable, Sendable { case messages, roadmap, planning, today, history, files, telemetry, view3D = "3D view", graph, rules, skills, settings
-    var works: Bool { self == .messages || self == .settings || reads }
+enum Tab: String, CaseIterable, Sendable { case messages, terminal, roadmap, planning, today, history, files, telemetry, view3D = "3D view", graph, rules, skills, settings
+    var works: Bool { self == .messages || self == .terminal || self == .settings || reads }
     /// The read-only tabs. They look at HubMachine and change nothing there.
     var reads: Bool { [.roadmap, .planning, .today, .history, .files, .telemetry, .rules, .skills, .view3D, .graph].contains(self) }
     var title: String { self == .view3D ? rawValue : rawValue.capitalized }
@@ -87,6 +87,8 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     let files: LocalFiles, mac: String, announce: @MainActor (Message, String) -> Void
     let connect: (Address) -> any Hub
     var hub: any Hub
+    /// The Terminal tab's shells. Nothing starts before that tab is opened.
+    private(set) lazy var desk = TerminalDesk { [unowned self] in try terminalLaunch($0) }
     /// 1.0.1: whether the person can see the window, and the mark-read requests on their way or refused, by conversation and message.
     var watching = false, marking: Set<String> = [], markedFailed: Set<String> = []
     var seen: [String: Int]?, busy = false, again = false, loop: Task<Void, Never>?, searchTask: Task<Void, Never>?, saveTask: Task<Void, Never>?, jumpTask: Task<Void, Never>?
@@ -114,10 +116,11 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     /// Looks for new messages every few seconds while the window's app runs, and less often while HubMachine is away.
     public func start() {
         guard loop == nil else { return }
+        desk.live = true
         clearPasted(); clearOutboxFiles()
         loop = Task { [weak self] in
             while !Task.isCancelled { await self?.refresh(); await self?.lookAtHub(); try? await Task.sleep(for: .seconds(self?.online == true ? 4 : 15)) }
         }
     }
-    public func finish() { loop?.cancel(); saveDrafts(); (hub as? HubLink)?.close() }
+    public func finish() { loop?.cancel(); desk.close(); saveDrafts(); (hub as? HubLink)?.close() }
 }

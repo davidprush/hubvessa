@@ -21,7 +21,7 @@ extension WindowTests {
     }
     func keep(_ r: NSBitmapImageRep, _ name: String) throws {
         guard let out = ProcessInfo.processInfo.environment["HUBVESSA_RETINA"] else { return }
-        try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true); try r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/v100-\(name).png"))
+        try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true); try r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/v110-\(name).png"))
     }
     /// Solid squares in the theme's cyan, 7 points on a side: what used to stand before every section title.
     func squares(_ r: NSBitmapImageRep, _ p: Palette) -> [CGPoint] {

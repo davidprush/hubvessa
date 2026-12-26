@@ -20,7 +20,15 @@ public struct LocalHub: Hub {
 public final class HubLink: Hub, @unchecked Sendable {
     private let queue = DispatchQueue(label: "hubvessa.link"), watch = DispatchQueue(label: "hubvessa.link.watch")
     private let commands: [[String]], problem: String?, place: String, login: String, patience: Double
-    private var live: Live?, good: Int?
+    private var live: Live?
+    private var good: Int? { didSet { known.withLock { worked = good } } }
+    private let known = NSLock()
+    private var worked: Int?
+    /// The key of the command that reached the store, or nil when ssh's own settings did or none has yet.
+    public var key: URL? {
+        guard let c = known.withLock({ worked }).map({ commands[$0] }), let i = c.firstIndex(of: "-i"), i + 1 < c.count else { return nil }
+        return URL(fileURLWithPath: c[i + 1])
+    }
 
     private final class Live: @unchecked Sendable {
         let process = Process(), input = Pipe(), output = Pipe(), errors: URL, lines: Lines

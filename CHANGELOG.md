@@ -1,6 +1,14 @@
 # Changelog
 
-This is the public edition. It is the same app as the private 1.0.1, with the machine and assistant names replaced by HubMachine and Strategist.
+This is the public edition. It is the same app as the private 1.1.0, with the machine and assistant names replaced by HubMachine and Strategist.
+
+## 1.1.0, Terminal
+
+- Terminal: a new tab between Messages and Roadmap with a real terminal in the theme's colours. Local zsh is chosen at first; HubMachine SSH uses the address, account and key from Settings, Connection. Clear, Reset Shell and ⌃C are at the top.
+- Messages: every code card has Send to Terminal beside Copy. It puts the block at the prompt as a marked paste without a return, so nothing runs until you press Return. Clear Prompt takes it away, and Back to message goes to where it came from.
+- Keys: ⌘1 is Messages and ⌘2 is Terminal. ⌘K clears the terminal while it has the keyboard and opens the quick switcher everywhere else; ⇧⌘K opens the switcher from the terminal.
+- No shell starts before the tab is opened, and none is left behind by Reset Shell, by changing the session or by quitting.
+- The terminal is Hubvessa's own code on Apple's frameworks. There are still no third-party packages and no web view.
 
 ## 1.0.1, read when looked at
 

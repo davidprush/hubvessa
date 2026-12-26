@@ -20,7 +20,7 @@ struct SwitcherState: Equatable { var query = "", at = 0 }
             SwitchItem("read", "Mark Read", "action", "envelope.open", keys: "⇧⌘U") { $0.markRead() },
             SwitchItem("pin", "Next Pinned Message", "action", "pin", keys: "⇧⌘P") { $0.nextPinned() },
         ]
-        let tabs = Tab.allCases.map { t in SwitchItem("tab.\(t.rawValue)", t.title, "tab", t == .settings ? "gearshape" : "rectangle.topthird.inset.filled", keys: t == .settings ? "⌘," : t == .messages ? "⌘1" : "") { $0.tab = t } }
+        let tabs = Tab.allCases.map { t in SwitchItem("tab.\(t.rawValue)", t.title, "tab", t == .settings ? "gearshape" : "rectangle.topthird.inset.filled", keys: t == .settings ? "⌘," : t == .messages ? "⌘1" : t == .terminal ? "⌘2" : "") { $0.tab = t } }
         let sections = AppModel.sections.map { s in SwitchItem("section.\(s)", s, "settings", "gearshape") { $0.tab = .settings; $0.section = s } }
         let pins = m.snap.pinned.map { x in SwitchItem("pin.\(x.id)", x.preview, "pinned", "pin") { $0.reveal(x) } }
         return threads + actions + tabs + sections + pins

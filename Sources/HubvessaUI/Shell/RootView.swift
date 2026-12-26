@@ -13,12 +13,12 @@ public struct RootView: View {
             VStack(spacing: 0) { TitleBar(m: m, lights: lights); Header(m: m) }.background { if p.native { Backing(surface: .bar) } }
             HStack(spacing: 0) {
                 if m.tab.works {
-                    Group { switch m.tab { case .messages: MessagesSide(m: m); case .roadmap: RoadmapSide(m: m); case .today: TodaySide(m: m); case .history: HistorySide(m: m); case .files: FilesSide(m: m); case .telemetry: TelemetrySide(m: m); case .rules: RulesSide(m: m); case .skills: SkillsSide(m: m); case .view3D: View3DSide(m: m); case .graph: GraphSide(m: m); case .planning: PlanningSide(m: m); default: SettingsSide(m: m) } }.padding(.horizontal, 12).padding(.vertical, 11).frame(width: 249).frame(maxHeight: .infinity, alignment: .top).background(Backing(surface: .side))
+                    Group { switch m.tab { case .messages: MessagesSide(m: m); case .terminal: TerminalSide(m: m); case .roadmap: RoadmapSide(m: m); case .today: TodaySide(m: m); case .history: HistorySide(m: m); case .files: FilesSide(m: m); case .telemetry: TelemetrySide(m: m); case .rules: RulesSide(m: m); case .skills: SkillsSide(m: m); case .view3D: View3DSide(m: m); case .graph: GraphSide(m: m); case .planning: PlanningSide(m: m); default: SettingsSide(m: m) } }.padding(.horizontal, 12).padding(.vertical, 11).frame(width: 249).frame(maxHeight: .infinity, alignment: .top).background(Backing(surface: .side))
                     p.bd.frame(width: p.hair)
                 }
                 VStack(spacing: 0) {
-                    if m.tab.works { HStack(spacing: 9) { switch m.tab { case .messages: MessagesStrip(m: m); case .roadmap: RoadmapStrip(m: m); case .today: TodayStrip(m: m); case .history: HistoryStrip(m: m); case .files: FilesStrip(m: m); case .telemetry: TelemetryStrip(m: m); case .rules: RulesStrip(m: m); case .skills: SkillsStrip(m: m); case .view3D: View3DStrip(m: m); case .graph: GraphStrip(m: m); case .planning: PlanningStrip(m: m); default: SettingsStrip(m: m) } }.padding(.horizontal, 13).frame(height: 41); p.bd.frame(height: p.hair) }
-                    Group { switch m.tab { case .messages: MessagesTab(m: m); case .settings: SettingsTab(m: m); case .roadmap: RoadmapTab(m: m); case .today: TodayTab(m: m); case .history: HistoryTab(m: m); case .files: FilesTab(m: m); case .telemetry: TelemetryTab(m: m); case .rules: RulesTab(m: m); case .skills: SkillsTab(m: m); case .view3D: View3DTab(m: m); case .graph: GraphTab(m: m); case .planning: PlanningTab(m: m); default: LaterTab(tab: m.tab) } }
+                    if m.tab.works { HStack(spacing: 9) { switch m.tab { case .messages: MessagesStrip(m: m); case .terminal: TerminalStrip(m: m); case .roadmap: RoadmapStrip(m: m); case .today: TodayStrip(m: m); case .history: HistoryStrip(m: m); case .files: FilesStrip(m: m); case .telemetry: TelemetryStrip(m: m); case .rules: RulesStrip(m: m); case .skills: SkillsStrip(m: m); case .view3D: View3DStrip(m: m); case .graph: GraphStrip(m: m); case .planning: PlanningStrip(m: m); default: SettingsStrip(m: m) } }.padding(.horizontal, 13).frame(height: 41); p.bd.frame(height: p.hair) }
+                    Group { switch m.tab { case .messages: MessagesTab(m: m); case .terminal: TerminalTab(m: m); case .settings: SettingsTab(m: m); case .roadmap: RoadmapTab(m: m); case .today: TodayTab(m: m); case .history: HistoryTab(m: m); case .files: FilesTab(m: m); case .telemetry: TelemetryTab(m: m); case .rules: RulesTab(m: m); case .skills: SkillsTab(m: m); case .view3D: View3DTab(m: m); case .graph: GraphTab(m: m); case .planning: PlanningTab(m: m); default: LaterTab(tab: m.tab) } }
                         .padding(.horizontal, 13).padding(.vertical, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -123,13 +123,15 @@ struct DialogView: View {
 }
 public struct HubvessaCommands: Commands {
     @ObservedObject var m: AppModel
-    public init(_ m: AppModel) { self.m = m }
+    @ObservedObject var desk: TerminalDesk
+    public init(_ m: AppModel) { self.m = m; desk = m.desk }
     public var body: some Commands {
         CommandGroup(replacing: .newItem) {}
         CommandGroup(replacing: .appSettings) { Button("Settings…") { m.tab = .settings }.keyboardShortcut(",") }
         CommandGroup(after: .importExport) { Button("Export Library…") { m.askToExport() }.keyboardShortcut("e", modifiers: [.command, .shift]) }
         CommandMenu("Go") {
-            Button("Quick Switcher…") { m.toggleSwitcher() }.keyboardShortcut("k")
+            // ⌘K clears the terminal while it has the keyboard, and the switcher is then ⇧⌘K.
+            Button("Quick Switcher…") { m.toggleSwitcher() }.keyboardShortcut("k", modifiers: desk.focused ? [.command, .shift] : .command)
             Button("Next Pinned Message") { m.nextPinned() }.keyboardShortcut("p", modifiers: [.command, .shift])
         }
         CommandMenu("Messages") {
@@ -140,6 +142,15 @@ public struct HubvessaCommands: Commands {
             Button("Mark Read") { m.markRead() }.keyboardShortcut("u", modifiers: [.command, .shift])
             Divider()
             Button("Show Downloads") { m.showDownloads() }
+        }
+        CommandMenu("Terminal") {
+            Button("Show Terminal") { m.showTerminal() }.keyboardShortcut("2")
+            Button(TerminalDesk.name(.local)) { m.showTerminal(); m.pickSession(.local) }
+            Button(TerminalDesk.name(.remote)) { m.showTerminal(); m.pickSession(.remote) }
+            Divider()
+            if desk.focused { Button("Clear") { desk.session.clear() }.keyboardShortcut("k") } else { Button("Clear") { desk.session.clear() } }
+            Button("Interrupt") { desk.session.interrupt() }
+            Button("Reset Shell") { desk.session.reset() }
         }
     }
 }

@@ -2,15 +2,15 @@
 
 A native macOS app for texting with Strategist through HubMachine and for looking at the plan, the files and the builds there, without a browser. It runs on any Apple Silicon Mac with macOS 15 or later.
 
-Current version: 1.0.1, build 16.
+Current version: 1.1.0, build 17.
 
-![Hubvessa 1.0.0, Messages tab in Dark, with made-up messages](docs/screenshots/v100-conversation-dark.png)
+![Hubvessa 1.1.0, Terminal tab in Dark, with a made-up session](docs/screenshots/v110-terminal-dark.png)
 
-The screenshots use made-up sample data only. Those that start with `v100-` show 1.0.0. Earlier screenshots stay below for the tabs that 1.0.0 did not change.
+The screenshots use made-up sample data only. Those that start with `v110-` show 1.1.0. Earlier screenshots stay below for the tabs that 1.1.0 did not change.
 
 **HubMachine** is the name used here for the always-on Mac that keeps the messages and the project files, and **Strategist** is the assistant that reads and answers them from a shell there. Both are placeholders; you choose the real address and account in Settings, Connection.
 
-This is 1.0.1. Opening a conversation marks it read. Messages and Settings work; Roadmap, Today, History, Files, Telemetry, Rules and Skills can be viewed, searched and downloaded; the 3D Metal view and the Graph show the fleet, projects, processes and how they relate, read-only; and Planning lets you propose edits to the roadmap and daily plans, which are written only after you approve them. Everything in it can be exported to a folder that you can read without the app and without HubMachine.
+This is 1.1.0. A Terminal tab sits between Messages and Roadmap, and Send to Terminal on a code card puts that block at the prompt without running it. Messages and Settings work; Roadmap, Today, History, Files, Telemetry, Rules and Skills can be viewed, searched and downloaded; the 3D Metal view and the Graph show the fleet, projects, processes and how they relate, read-only; and Planning lets you propose edits to the roadmap and daily plans, which are written only after you approve them. Everything in it can be exported to a folder that you can read without the app and without HubMachine.
 
 ## Contents
 
@@ -18,6 +18,7 @@ This is 1.0.1. Opening a conversation marks it read. Messages and Settings work;
 - [Requirements](#requirements)
 - [How it works](#how-it-works)
 - [Reactions, replies and what Strategist is doing](#reactions-replies-and-what-strategist-is-doing)
+- [Terminal](#terminal)
 - [Messages while HubMachine is away](#messages-while-hubmachine-is-away)
 - [Search, pins and keys](#search-pins-and-keys)
 - [Your library as files](#your-library-as-files)
@@ -34,6 +35,7 @@ This is 1.0.1. Opening a conversation marks it read. Messages and Settings work;
 ## Features
 
 - **Messages** with replies, attachments, decisions, search, reactions, replies to one message, and a state for each message.
+- **Terminal**: a tab between Messages and Roadmap with a real terminal, Local zsh or HubMachine SSH, and Send to Terminal on every code card, which puts the block at the prompt and never runs it.
 - **Read when looked at:** opening a conversation, coming back to Messages or to the front, and a reply that arrives while it is being looked at mark the open conversation read. Other conversations keep their unread badges. The Mark read button stays.
 - **Own the library**: export everything to a folder you can read without the app and without HubMachine, with a SHA-256 for every file.
 - **Search filters, pinned-message jump, decision receipts, a quick switcher, and an offline compose queue.**
@@ -84,6 +86,18 @@ If HubMachine can't be reached, a message you send is queued; see below.
 
 A reaction does not wake Strategist and does not mark a message as read.
 
+## Terminal
+
+The tab between Messages and Roadmap is a real terminal in Hubvessa's own colours. Local zsh runs `/bin/zsh -l` on this Mac; HubMachine SSH runs `ssh` with the address, the account and the key from Settings, Connection. A shell starts when the tab is first opened and goes on while you look at other tabs.
+
+- Send to Terminal on a code card opens the tab with that block at the prompt. It is put there as a marked paste without a return, so nothing runs until you press Return. Line breaks at the end and control characters are left out; the side list says when there were any of the latter.
+- The block waits while a command runs, and until the prompt says that it takes marked pastes, which zsh and newer versions of bash do. The bash 3.2 that comes with macOS does not, so a block is never put there; copy it instead.
+- If something is already typed at the prompt, that line is given up first, as ⌃C does, so the block never joins it.
+- Clear Prompt takes the block away without running it. Back to message goes to the message it came from.
+- One shell runs at a time. Changing between Local zsh and HubMachine SSH ends the one you leave, and asks first when a command still runs there. A block that has not been run goes along. Reset Shell and quitting end the shell and what runs in it without asking.
+- Programs can't read or change the clipboard. The last 5000 lines are kept, in memory only. The mouse selects text; programs don't receive it.
+- Signs that some prompts use, such as those of Powerlevel10k, are drawn when a Nerd Font is installed.
+
 ## Messages while HubMachine is away
 
 A message sent without a connection is kept on this Mac in `outbox.json`, with copies of its files, and shown in the conversation as Queued. It survives quitting. When HubMachine answers again the messages go out by themselves, oldest first, and each is stored once, also when an answer was lost on the way.
@@ -99,7 +113,8 @@ Retry looks for HubMachine at once. Cancel takes a message out of the queue and 
 
 | Keys | What they do |
 | --- | --- |
-| ⌘K | go to a tab, a conversation, a pinned message or an action by typing part of its name |
+| ⌘1, ⌘2 | Messages, Terminal |
+| ⌘K | go to a tab, a conversation, a pinned message or an action by typing part of its name. While the terminal has the keyboard it clears the terminal, and ⇧⌘K opens this |
 | ⌘F | search messages |
 | ⇧⌘P | next pinned message |
 | ⇧⌘E | export the library |
@@ -170,6 +185,18 @@ Skill: a heading of `title`, `description`, `library`, `used by`, `changed`, `ch
 
 ## Screenshots
 
+| Terminal, Dark | Terminal, Light |
+| --- | --- |
+| ![Terminal, Dark](docs/screenshots/v110-terminal-dark.png) | ![Terminal, Light](docs/screenshots/v110-terminal-light.png) |
+
+| Send to Terminal on a code card | A block staged from Messages |
+| --- | --- |
+| ![Send to Terminal on a code card, Dark](docs/screenshots/v110-messages-handoff-dark.png) | ![A block staged from Messages, Dark](docs/screenshots/v110-terminal-staged-dark.png) |
+
+| A block staged from Messages, Light | Send to Terminal on a code card, Light |
+| --- | --- |
+| ![A block staged from Messages, Light](docs/screenshots/v110-terminal-staged-light.png) | ![Send to Terminal on a code card, Light](docs/screenshots/v110-messages-handoff-light.png) |
+
 | Messages, Dark | Messages, Light |
 | --- | --- |
 | ![Messages, Dark](docs/screenshots/v100-conversation-dark.png) | ![Messages, Light](docs/screenshots/v100-conversation-light.png) |
@@ -214,7 +241,7 @@ A built app also carries the helper at `Hubvessa.app/Contents/Helpers/hubvessact
 
 ## Set up a desk Mac
 
-1. Download `Hubvessa-1.0.1-public.dmg` and `SHA256SUMS.txt` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS.txt`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
+1. Download `Hubvessa-1.1.0-public.dmg` and `SHA256SUMS.txt` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS.txt`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
 2. In Settings, Connection, choose Find and pick HubMachine, or choose SSH and type a name, address or ssh alias.
 3. Enter the account that keeps the messages, then press Test connection.
 
