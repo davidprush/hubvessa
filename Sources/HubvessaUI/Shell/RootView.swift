@@ -145,8 +145,12 @@ public struct HubvessaCommands: Commands {
         }
         CommandMenu("Terminal") {
             Button("Show Terminal") { m.showTerminal() }.keyboardShortcut("2")
-            Button(TerminalDesk.name(.local)) { m.showTerminal(); m.pickSession(.local) }
-            Button(TerminalDesk.name(.remote)) { m.showTerminal(); m.pickSession(.remote) }
+            ForEach(desk.list.all) { i in Button(i.name) { m.showTerminal(); m.pickSession(i.id) } }
+            Divider()
+            Button("New Local Session") { m.showTerminal(); m.addLocalSession() }
+            Button("New SSH Session…") { m.askForSSHSession() }
+            Button("Rename Session…") { m.tab = .terminal; desk.startRenaming(desk.chosen) }
+            Button("Delete Session") { m.deleteSession(desk.chosen) }.disabled(desk.list[desk.chosen]?.isBuiltIn != false)
             Divider()
             if desk.focused { Button("Clear") { desk.session.clear() }.keyboardShortcut("k") } else { Button("Clear") { desk.session.clear() } }
             Button("Interrupt") { desk.session.interrupt() }

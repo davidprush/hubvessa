@@ -1,6 +1,15 @@
 # Changelog
 
-This is the public edition. It is the same app as the private 1.1.0, with the machine and assistant names replaced by HubMachine and Strategist.
+This is the public edition. It is the same app as the private 1.2.0, with the machine and assistant names replaced by HubMachine and Strategist.
+
+## 1.2.0, signs, ligatures and sessions
+
+- Terminal: the signs of prompts such as Powerlevel10k are drawn from the Nerd Fonts on this Mac instead of as empty boxes. An installed MesloLGS, JetBrainsMono, Hack or FiraCode Nerd Font also draws the text, with the others and Symbols Nerd Font behind it. Without one, separators and the usual signs are still drawn.
+- Terminal: `->`, `=>`, `!==`, `>=` and others like them are shown as ligatures, with a font's own when it has them. Every character keeps its place, and copying gives what was typed.
+- Terminal: + Local and + SSH add sessions, the pencil renames one, and the bin deletes one that was added. Deleting asks first when a command still runs, and ends the shell. Local zsh and HubMachine SSH can be renamed and never deleted. The list is kept when Hubvessa quits.
+- Terminal: text on a coloured segment can be read in every theme.
+- Fixed: another session is shown at once when it is chosen, not a few seconds later.
+- Fixed: the mark behind a block that was sent to Terminal follows it when the screen is cleared right after other output.
 
 ## 1.1.0, Terminal
 

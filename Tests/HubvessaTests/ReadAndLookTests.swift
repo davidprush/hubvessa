@@ -21,7 +21,7 @@ extension WindowTests {
     }
     func keep(_ r: NSBitmapImageRep, _ name: String) throws {
         guard let out = ProcessInfo.processInfo.environment["HUBVESSA_RETINA"] else { return }
-        try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true); try r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/v110-\(name).png"))
+        try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true); try r.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(out)/v120-\(name).png"))
     }
     /// Solid squares in the theme's cyan, 7 points on a side: what used to stand before every section title.
     func squares(_ r: NSBitmapImageRep, _ p: Palette) -> [CGPoint] {
@@ -33,6 +33,8 @@ extension WindowTests {
             var l = x, r = x, t = y, b = y
             while x - l <= most, hit(l - 1, y) { l -= 1 }; while r - l <= most, hit(r + 1, y) { r += 1 }; while y - t <= most, hit(x, t - 1) { t -= 1 }; while b - t <= most, hit(x, b + 1) { b += 1 }
             guard (side...most).contains(r - l + 1), (side...most).contains(b - t + 1), hit(l, t), hit(r, t), hit(l, b), hit(r, b) else { continue }
+            // Solid all through: a letter such as m reaches its corners too, now that text can be in a wider face.
+            let inside = (r - l - 1) * (b - t - 1); guard (t + 1..<b).reduce(0, { n, v in n + (l + 1..<r).filter { hit($0, v) }.count }) * 10 >= inside * 9 else { continue }
             let at = CGPoint(x: (Double(l) / k).rounded(), y: (Double(t) / k).rounded()); if !out.contains(at) { out.append(at) }
         } }
         return out

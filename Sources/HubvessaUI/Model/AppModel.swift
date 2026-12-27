@@ -88,7 +88,7 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     let connect: (Address) -> any Hub
     var hub: any Hub
     /// The Terminal tab's shells. Nothing starts before that tab is opened.
-    private(set) lazy var desk = TerminalDesk { [unowned self] in try terminalLaunch($0) }
+    private(set) lazy var desk = TerminalDesk(files: files) { [unowned self] in try terminalLaunch($0) }
     /// 1.0.1: whether the person can see the window, and the mark-read requests on their way or refused, by conversation and message.
     var watching = false, marking: Set<String> = [], markedFailed: Set<String> = []
     var seen: [String: Int]?, busy = false, again = false, loop: Task<Void, Never>?, searchTask: Task<Void, Never>?, saveTask: Task<Void, Never>?, jumpTask: Task<Void, Never>?

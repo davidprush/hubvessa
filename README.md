@@ -2,15 +2,15 @@
 
 A native macOS app for texting with Strategist through HubMachine and for looking at the plan, the files and the builds there, without a browser. It runs on any Apple Silicon Mac with macOS 15 or later.
 
-Current version: 1.1.0, build 17.
+Current version: 1.2.0, build 18.
 
-![Hubvessa 1.1.0, Terminal tab in Dark, with a made-up session](docs/screenshots/v110-terminal-dark.png)
+![Hubvessa 1.2.0, Terminal tab in Dark, with prompt signs, ligatures and a made-up session](docs/screenshots/v120-terminal-dark.png)
 
-The screenshots use made-up sample data only. Those that start with `v110-` show 1.1.0. Earlier screenshots stay below for the tabs that 1.1.0 did not change.
+The screenshots use made-up sample data only. Those that start with `v120-` show 1.2.0. Earlier screenshots stay below for the tabs that 1.2.0 did not change.
 
 **HubMachine** is the name used here for the always-on Mac that keeps the messages and the project files, and **Strategist** is the assistant that reads and answers them from a shell there. Both are placeholders; you choose the real address and account in Settings, Connection.
 
-This is 1.1.0. A Terminal tab sits between Messages and Roadmap, and Send to Terminal on a code card puts that block at the prompt without running it. Messages and Settings work; Roadmap, Today, History, Files, Telemetry, Rules and Skills can be viewed, searched and downloaded; the 3D Metal view and the Graph show the fleet, projects, processes and how they relate, read-only; and Planning lets you propose edits to the roadmap and daily plans, which are written only after you approve them. Everything in it can be exported to a folder that you can read without the app and without HubMachine.
+This is 1.2.0. The Terminal tab draws the signs of prompts such as Powerlevel10k from the Nerd Fonts on this Mac, shows programming ligatures on the cell grid, and lets you add, rename and delete terminal sessions. Local zsh and HubMachine SSH stay, and cannot be deleted. A Terminal tab sits between Messages and Roadmap, and Send to Terminal on a code card puts that block at the prompt without running it. Messages and Settings work; Roadmap, Today, History, Files, Telemetry, Rules and Skills can be viewed, searched and downloaded; the 3D Metal view and the Graph show the fleet, projects, processes and how they relate, read-only; and Planning lets you propose edits to the roadmap and daily plans, which are written only after you approve them. Everything in it can be exported to a folder that you can read without the app and without HubMachine.
 
 ## Contents
 
@@ -35,7 +35,7 @@ This is 1.1.0. A Terminal tab sits between Messages and Roadmap, and Send to Ter
 ## Features
 
 - **Messages** with replies, attachments, decisions, search, reactions, replies to one message, and a state for each message.
-- **Terminal**: a tab between Messages and Roadmap with a real terminal, Local zsh or HubMachine SSH, and Send to Terminal on every code card, which puts the block at the prompt and never runs it.
+- **Terminal**: a tab between Messages and Roadmap with a real terminal, Local zsh or HubMachine SSH, and Send to Terminal on every code card, which puts the block at the prompt and never runs it. Prompt signs such as those of Powerlevel10k are drawn from the Nerd Fonts on this Mac, programming ligatures stay on the cell grid, and sessions can be added, renamed and deleted. Local zsh and HubMachine SSH can be renamed and never deleted.
 - **Read when looked at:** opening a conversation, coming back to Messages or to the front, and a reply that arrives while it is being looked at mark the open conversation read. Other conversations keep their unread badges. The Mark read button stays.
 - **Own the library**: export everything to a folder you can read without the app and without HubMachine, with a SHA-256 for every file.
 - **Search filters, pinned-message jump, decision receipts, a quick switcher, and an offline compose queue.**
@@ -88,15 +88,18 @@ A reaction does not wake Strategist and does not mark a message as read.
 
 ## Terminal
 
-The tab between Messages and Roadmap is a real terminal in Hubvessa's own colours. Local zsh runs `/bin/zsh -l` on this Mac; HubMachine SSH runs `ssh` with the address, the account and the key from Settings, Connection. A shell starts when the tab is first opened and goes on while you look at other tabs.
+The tab between Messages and Roadmap is a real terminal in Hubvessa's own colours. Local zsh runs `/bin/zsh -l` on this Mac; HubMachine SSH runs `ssh` with the address, the account and the key from Settings, Connection. These two are always there and can't be deleted. A shell starts when the tab is first opened and goes on while you look at other tabs.
 
 - Send to Terminal on a code card opens the tab with that block at the prompt. It is put there as a marked paste without a return, so nothing runs until you press Return. Line breaks at the end and control characters are left out; the side list says when there were any of the latter.
 - The block waits while a command runs, and until the prompt says that it takes marked pastes, which zsh and newer versions of bash do. The bash 3.2 that comes with macOS does not, so a block is never put there; copy it instead.
 - If something is already typed at the prompt, that line is given up first, as ⌃C does, so the block never joins it.
 - Clear Prompt takes the block away without running it. Back to message goes to the message it came from.
-- One shell runs at a time. Changing between Local zsh and HubMachine SSH ends the one you leave, and asks first when a command still runs there. A block that has not been run goes along. Reset Shell and quitting end the shell and what runs in it without asking.
+- + Local adds another zsh, and + SSH another ssh session, to the address in Settings, Connection or to a host you name. The pencil renames a session: Return keeps the name, Esc leaves the old one. The bin deletes a session that was added, ends its shell, and asks first when a command still runs there. The list is kept in `terminals.json` with the app's other files.
+- One shell runs at a time. Changing to another session ends the one you leave, and asks first when a command still runs there. A block that has not been run goes along. Reset Shell and quitting end the shell and what runs in it without asking.
 - Programs can't read or change the clipboard. The last 5000 lines are kept, in memory only. The mouse selects text; programs don't receive it.
-- Signs that some prompts use, such as those of Powerlevel10k, are drawn when a Nerd Font is installed.
+- The signs of prompts such as Powerlevel10k come from the Nerd Fonts on this Mac. The first of MesloLGS, JetBrainsMono, Hack and FiraCode that is there also draws the text, and the others and Symbols Nerd Font stand behind it. Without one the text is in SF Mono, separators are still drawn, common signs become macOS symbols, and the rest a dot.
+- `->` `<-` `=>` `<=` `>=` `==` `!=` `===` and `!==` are shown as one sign over the same places. A font's own ligatures are used when it has them. The text itself does not change: copying gives the characters that were typed, and the cursor shows them one by one.
+- Text on a coloured segment turns black or white when its own colour could hardly be read there.
 
 ## Messages while HubMachine is away
 
@@ -185,9 +188,21 @@ Skill: a heading of `title`, `description`, `library`, `used by`, `changed`, `ch
 
 ## Screenshots
 
-| Terminal, Dark | Terminal, Light |
+| Terminal, Dark, 1.2.0 | Terminal, Light, 1.2.0 |
 | --- | --- |
-| ![Terminal, Dark](docs/screenshots/v110-terminal-dark.png) | ![Terminal, Light](docs/screenshots/v110-terminal-light.png) |
+| ![Terminal, Dark, 1.2.0](docs/screenshots/v120-terminal-dark.png) | ![Terminal, Light, 1.2.0](docs/screenshots/v120-terminal-light.png) |
+
+| Sessions, Dark | Sessions, Light |
+| --- | --- |
+| ![Sessions with prompt signs and ligatures, Dark](docs/screenshots/v120-sessions-dark.png) | ![Sessions with prompt signs and ligatures, Light](docs/screenshots/v120-sessions-light.png) |
+
+| Rename a session, Dark | Rename a session, Light |
+| --- | --- |
+| ![Rename a session, Dark](docs/screenshots/v120-sessions-rename-dark.png) | ![Rename a session, Light](docs/screenshots/v120-sessions-rename-light.png) |
+
+| Terminal, Dark, 1.1.0 | Terminal, Light, 1.1.0 |
+| --- | --- |
+| ![Terminal, Dark, 1.1.0](docs/screenshots/v110-terminal-dark.png) | ![Terminal, Light, 1.1.0](docs/screenshots/v110-terminal-light.png) |
 
 | Send to Terminal on a code card | A block staged from Messages |
 | --- | --- |
@@ -241,7 +256,7 @@ A built app also carries the helper at `Hubvessa.app/Contents/Helpers/hubvessact
 
 ## Set up a desk Mac
 
-1. Download `Hubvessa-1.1.0-public.dmg` and `SHA256SUMS.txt` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS.txt`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
+1. Download `Hubvessa-1.2.0-public.dmg` and `SHA256SUMS.txt` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS.txt`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
 2. In Settings, Connection, choose Find and pick HubMachine, or choose SSH and type a name, address or ssh alias.
 3. Enter the account that keeps the messages, then press Test connection.
 
@@ -278,7 +293,7 @@ swift test -j 4
 scripts/build_dmg.sh
 ```
 
-Set `HUBVESSA_RENDERS` to a folder to keep pictures of the window, drawn from made-up messages. Add `HUBVESSA_SCREEN=1` to take the standard-size pictures from the screen, with the real blur over a coloured test backdrop; that needs Screen Recording permission. Set `HUBVESSA_RETINA` to a folder to keep two-times pictures of the conversation, search, ⌘K, the queue, receipts and the export.
+Set `HUBVESSA_FONTS` to a folder with font files to test the terminal with them too; they are not installed. Set `HUBVESSA_RENDERS` to a folder to keep pictures of the window, drawn from made-up messages. Add `HUBVESSA_SCREEN=1` to take the standard-size pictures from the screen, with the real blur over a coloured test backdrop; that needs Screen Recording permission. Set `HUBVESSA_RETINA` to a folder to keep two-times pictures of the conversation, search, ⌘K, the queue, receipts and the export.
 
 ## Repository layout
 

@@ -150,6 +150,15 @@ final class Said: @unchecked Sendable {
         s.type("sleep 60\r"); try await until("it runs again") { s.state == .running }; let old = try XCTUnwrap(s.pty).pid; s.reset(); XCTAssertNotEqual(s.pty?.pid, old); try await until("a new prompt") { s.state == .prompt }; XCTAssertFalse(s.screen.plain(all: true).contains("sleep")); try await until("the old one is gone") { kill(old, 0) == -1 }
         s.type("exit 3\r"); try await until("ended") { s.state == .ended(3) }; XCTAssertNil(s.pty); s.type([0x0d]); try await until("Return starts another") { s.state == .prompt }
     }
+    /// Clear moves the block to the top. The mark behind it goes along, also when other output came just before and the shell takes its time.
+    func testTheBandFollowsAClearRightAfterOtherOutput() async throws {
+        let h = home, d = TerminalDesk { _ in
+            let l = try Self.shell(h), f = h.appending(path: ".zshrc"); try (String(contentsOf: f, encoding: .utf8) + "zmodload zsh/zselect\nslow() { zselect -t 40; zle clear-screen }\nzle -N slow\nbindkey '^L' slow\n").write(to: f, atomically: true, encoding: .utf8); return l
+        }
+        d.live = true; let s = d.session; defer { d.close() }; s.fit(80, 10); try await until("a prompt") { s.state == .prompt }
+        s.type("seq 1 40\r"); try await until("printed") { s.screen.plain().contains("40") && s.state == .prompt }; s.stage(block("echo a\necho b")); try await until("staged") { s.staged?.placed == true && s.screen.plain().contains("echo b") }; try await Task.sleep(for: .milliseconds(1200))
+        s.take([]); s.clear(); try await until("cleared") { !s.screen.plain(all: true).contains("40") }; try await until("the band follows", 3) { s.staged?.rows == s.screen.firstShown...s.screen.firstShown + 1 }
+    }
     func testChangingSessionsEndsOneAndTakesTheBlockAlong() async throws {
         let d = desk(), s = d.session; defer { d.close() }; s.fit(80, 24); try await until("a prompt") { s.state == .prompt }; let pid = try XCTUnwrap(s.pty).pid
         s.stage(block("touch one")); try await until("staged") { s.staged?.placed == true }; d.change(to: .remote); XCTAssertEqual(d.chosen, .remote); XCTAssertEqual(s.state, .idle); XCTAssertNil(s.staged); XCTAssertEqual(d.session.staged?.paste.text, "touch one"); XCTAssertFalse(d.session.staged!.placed)

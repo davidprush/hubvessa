@@ -11,15 +11,18 @@ struct StagedBlock: Equatable {
     var placed: Bool { rows != nil }
 }
 @MainActor final class TerminalSession: ObservableObject, Identifiable {
-    enum Kind: String, CaseIterable, Sendable { case local, remote }
     enum State: Equatable { case idle, starting, prompt, running, ended(Int32), blocked(String) }
-    let kind: Kind, screen = TerminalScreen()
-    nonisolated var id: Kind { kind }
+    /// What it is called and where it goes. Only the desk changes it.
+    @Published var info: TerminalInfo
+    let screen = TerminalScreen()
+    nonisolated let id: TerminalInfo.ID
+    var kind: TerminalInfo.Kind { info.kind }
+    var name: String { info.name }
     @Published private(set) var state = State.idle
     @Published private(set) var staged: StagedBlock?
     /// Asks the view to draw again.
     var draw: () -> Void = {}
-    var launch: (Kind) throws -> TerminalLaunch
+    var launch: (TerminalInfo) throws -> TerminalLaunch
     /// Off in tests and pictures unless they turn it on, so only the app itself starts shells.
     var live: () -> Bool
     private(set) var pty: PTY?
@@ -27,7 +30,7 @@ struct StagedBlock: Equatable {
     /// How long the prompt has to be quiet before a block is put there.
     static let quiet = 0.15
 
-    init(_ kind: Kind, live: @escaping () -> Bool, launch: @escaping (Kind) throws -> TerminalLaunch) { self.kind = kind; self.live = live; self.launch = launch }
+    init(_ info: TerminalInfo, live: @escaping () -> Bool, launch: @escaping (TerminalInfo) throws -> TerminalLaunch) { self.info = info; id = info.id; self.live = live; self.launch = launch }
     deinit { pty?.stop() }
 
     // MARK: Running
@@ -45,7 +48,7 @@ struct StagedBlock: Equatable {
         guard live(), pty == nil, sized else { return }
         run += 1; let mine = run
         do {
-            let l = try launch(kind)
+            let l = try launch(info)
             state = .starting
             pty = try PTY(l, columns: screen.columns, rows: screen.rows) { b in
                 // Waits for the window, so a command that prints without end is slowed down instead of filling memory.
@@ -96,9 +99,9 @@ struct StagedBlock: Equatable {
         if screen.modes.marksPastes { type(p.bytes) } else { type(p.text.replacingOccurrences(of: "\n", with: "\r")) }
     }
     func interrupt() { type([TerminalKeys.interrupt]) }
-    /// ⌘K. The shell draws its prompt again at the top, with what is typed there.
+    /// ⌘K. The shell draws its prompt again at the top, with what is typed there. A look that was already on its way would come before that, so it is put off.
     func clear() {
-        if atPrompt { if let r = staged?.rows { measured = screen.cursorRow - r.lowerBound + 1 }; screen.forgetHistory(); pty?.write([TerminalKeys.redraw]) } else { screen.clear() }
+        if atPrompt { if let r = staged?.rows { measured = screen.cursorRow - r.lowerBound + 1; settling?.cancel(); readySince = nil }; screen.forgetHistory(); pty?.write([TerminalKeys.redraw]) } else { screen.clear() }
         draw()
     }
 

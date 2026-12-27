@@ -18,6 +18,11 @@ struct TerminalTheme: Equatable, Sendable {
             ansi = [0x3a3a3e, 0xff6961, 0x5dd879, 0xe5c04b, 0x6cb6ff, 0xd18cff, 0x6fd6e8, 0xd1d1d6, 0x98989f, 0xff8b84, 0x86e59c, 0xffe066, 0x93caff, 0xe0adff, 0x98e6f2, 0xffffff]
         }
     }
+    /// Text on a coloured place, such as a prompt's segment. Colours that are close to each other there are replaced by white or black; the same colour twice is meant to be unseen.
+    static func readable(_ ink: UInt32, on ground: UInt32) -> UInt32 {
+        func light(_ v: UInt32) -> Double { func f(_ x: UInt32) -> Double { let c = Double(x & 255) / 255; return c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }; return 0.2126 * f(v >> 16) + 0.7152 * f(v >> 8) + 0.0722 * f(v) }
+        let g = light(ground), i = light(ink); guard ink != ground, (max(g, i) + 0.05) / (min(g, i) + 0.05) < 3 else { return ink }; return g > 0.18 ? 0x101012 : 0xffffff
+    }
     func color(_ v: UInt32, _ a: Double = 1) -> Color { Color(.sRGB, red: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255, opacity: a) }
     static func ink(_ v: UInt32, _ a: Double = 1) -> CGColor { CGColor(srgbRed: Double(v >> 16 & 255) / 255, green: Double(v >> 8 & 255) / 255, blue: Double(v & 255) / 255, alpha: a) }
 }

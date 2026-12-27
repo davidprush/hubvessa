@@ -3,30 +3,9 @@ import SwiftUI
 import AppKit
 import HubvessaCore
 
-@MainActor struct TerminalFont {
-    let plain, bold, italic, both: NSFont, cell: CGSize, rise: CGFloat
-    /// macOS's own monospaced face. The signs that some prompts use come from a Nerd Font when one is installed.
-    init(_ size: CGFloat = 12.5) {
-        func face(_ w: NSFont.Weight, slanted: Bool = false) -> NSFont {
-            var d = NSFont.monospacedSystemFont(ofSize: size, weight: w).fontDescriptor; if slanted { d = d.withSymbolicTraits(d.symbolicTraits.union(.italic)) }
-            return NSFont(descriptor: d.addingAttributes([.cascadeList: Self.signs]), size: size) ?? .monospacedSystemFont(ofSize: size, weight: w)
-        }
-        plain = face(.regular); bold = face(.bold); italic = face(.regular, slanted: true); both = face(.bold, slanted: true)
-        var g = CGGlyph(), c: UniChar = 0x30, a = CGSize.zero; CTFontGetGlyphsForCharacters(plain, &c, &g, 1); CTFontGetAdvancesForGlyphs(plain, .horizontal, &g, &a, 1)
-        let up = CTFontGetAscent(plain), low = CTFontGetDescent(plain)
-        cell = CGSize(width: a.width, height: ceil(up + low + CTFontGetLeading(plain)) + 2); rise = ((cell.height - up - low) / 2 + up).rounded()
-    }
-    static let shared = TerminalFont()
-    private static let signs: [NSFontDescriptor] = {
-        let all = NSFontManager.shared.availableFontFamilies
-        let nerd = ["MesloLGS NF", "MesloLGS Nerd Font Mono", "JetBrainsMono Nerd Font Mono", "Symbols Nerd Font Mono"].first(where: all.contains) ?? all.first { $0.contains("Nerd Font Mono") } ?? all.first { $0.contains("Nerd Font") }
-        return nerd.map { [NSFontDescriptor(fontAttributes: [.family: $0])] } ?? []
-    }()
-    func of(_ s: TerminalStyle) -> NSFont { s.contains(.bold) ? (s.contains(.italic) ? both : bold) : s.contains(.italic) ? italic : plain }
-}
-
 final class TerminalView: NSView, @preconcurrency NSTextInputClient {
-    let session: TerminalSession, font = TerminalFont.shared
+    let session: TerminalSession, glyphs = TerminalGlyphs.shared
+    var font: TerminalFont { glyphs.font }
     var theme: TerminalTheme { didSet { if theme != oldValue { colours(); needsDisplay = true } } }
     /// Pictures draw the cursor as in the front window.
     var bright = false { didSet { if bright != oldValue { needsDisplay = true } } }
@@ -42,7 +21,7 @@ final class TerminalView: NSView, @preconcurrency NSTextInputClient {
         session = s; theme = t; super.init(frame: .zero)
         wantsLayer = true; layerContentsRedrawPolicy = .onSetNeedsDisplay; colours()
         s.draw = { [weak self] in self?.changed() }
-        setAccessibilityElement(true); setAccessibilityRole(.textArea); setAccessibilityLabel("Terminal, " + TerminalDesk.name(s.kind))
+        setAccessibilityElement(true); setAccessibilityRole(.textArea); setAccessibilityLabel("Terminal, " + s.name)
     }
     required init?(coder: NSCoder) { nil }
     private func colours() { session.screen.text = theme.text; session.screen.back = theme.back }
@@ -84,36 +63,28 @@ final class TerminalView: NSView, @preconcurrency NSTextInputClient {
                 c.setFillColor(TerminalTheme.ink(theme.cursor, theme.staged)); c.fill(r); c.setFillColor(TerminalTheme.ink(theme.cursor)); c.fill(CGRect(x: r.minX, y: r.minY, width: 2.5, height: r.height))
             }
         }
-        for v in 0..<s.rows {
-            let row = topRow + v; guard let l = s.line(row) else { continue }
-            let y = Self.pad + CGFloat(v) * h, chosen = selected(row, l.cells.count)
-            var i = 0; let n = min(l.cells.count, s.columns)
-            while i < n {
-                let cell = l.cells[i]; var j = i + 1; let single = cell.code >= 0x7f || cell.width != 1
-                if !single { while j < n, l.cells[j].code < 0x7f, l.cells[j].width == 1, l.cells[j].ink == cell.ink, l.cells[j].back == cell.back, l.cells[j].style == cell.style { j += 1 } } else if cell.width == 2 { j = min(i + 2, n) }
-                // zsh turns pasted text around to show it; here the band behind the block does that.
-                var style = cell.style; if let block, block.contains(row), row > block.lowerBound || i >= from { style.remove(.inverse) }
-                var ink = cell.ink.rgb(theme.ansi, usual: theme.text), ground = cell.back.rgb(theme.ansi, usual: theme.back); let turned = style.contains(.inverse); if turned { swap(&ink, &ground) }
-                let box = CGRect(x: Self.pad + CGFloat(i) * w, y: y, width: CGFloat(j - i) * w, height: h)
-                if turned || cell.back != .usual { c.setFillColor(TerminalTheme.ink(ground)); c.fill(box) }
-                if !style.contains(.hidden) {
-                    let t = l.cells[i..<j].map(s.string).joined()
-                    if t.contains(where: { $0 != " " }) { put(t, font.of(style), TerminalTheme.ink(ink, style.contains(.dim) ? 0.6 : 1), box.minX, y, c) }
-                    if !style.isDisjoint(with: [.underline, .strike]) { c.setFillColor(TerminalTheme.ink(ink)); if style.contains(.underline) { c.fill(CGRect(x: box.minX, y: y + font.rise + 2, width: box.width, height: 1)) }; if style.contains(.strike) { c.fill(CGRect(x: box.minX, y: y + font.rise - 4, width: box.width, height: 1)) } }
-                }
-                i = j
+        // Every coloured background first, then the characters, so a sign that is wider than its place is not cut off by the next one.
+        let held = s.modes.cursorShown && session.state != .idle ? s.x : -1, pieces = (0..<s.rows).map { v in s.line(topRow + v).map { split($0, topRow + v, topRow + v == s.cursorRow ? held : -1, block, from) } ?? [] }
+        for (v, row) in pieces.enumerated() { for q in row { if let g = q.ground {
+            let l = TerminalGlyphs.snap(Self.pad + CGFloat(q.at.lowerBound) * w), r = TerminalGlyphs.snap(Self.pad + CGFloat(q.at.upperBound) * w); c.setFillColor(TerminalTheme.ink(g)); c.fill(CGRect(x: l, y: Self.pad + CGFloat(v) * h, width: r - l, height: h))
+        } } }
+        for (v, row) in pieces.enumerated() {
+            guard let l = s.line(topRow + v) else { continue }; let y = Self.pad + CGFloat(v) * h
+            for q in row where !q.style.contains(.hidden) {
+                let x = Self.pad + CGFloat(q.at.lowerBound) * w; put(l, q.at, q.style, TerminalTheme.ink(q.ink, q.style.contains(.dim) ? 0.6 : 1), x, y, c)
+                if !q.style.isDisjoint(with: [.underline, .strike]) { let wide = CGFloat(q.at.count) * w; c.setFillColor(TerminalTheme.ink(q.ink)); if q.style.contains(.underline) { c.fill(CGRect(x: x, y: y + font.rise + 2, width: wide, height: 1)) }; if q.style.contains(.strike) { c.fill(CGRect(x: x, y: y + font.rise - 4, width: wide, height: 1)) } }
             }
-            if let r = chosen { c.setFillColor(TerminalTheme.ink(theme.cursor, theme.picked)); c.fill(CGRect(x: Self.pad + CGFloat(r.lowerBound) * w, y: y, width: CGFloat(r.count) * w, height: h)) }
+            if let r = selected(topRow + v, l.cells.count) { c.setFillColor(TerminalTheme.ink(theme.cursor, theme.picked)); c.fill(CGRect(x: Self.pad + CGFloat(r.lowerBound) * w, y: y, width: CGFloat(r.count) * w, height: h)) }
         }
         let at = s.cursorRow - topRow
         if s.modes.cursorShown, (0..<s.rows).contains(at), session.state != .idle {
             let box = CGRect(x: Self.pad + CGFloat(s.x) * w, y: Self.pad + CGFloat(at) * h, width: w, height: h)
             if !marked.isEmpty { // an input method is still putting a character together
                 let wide = CGFloat(marked.unicodeScalars.reduce(0) { $0 + ($1.properties.isIdeographic ? 2 : 1) }) * w
-                c.setFillColor(TerminalTheme.ink(theme.back)); c.fill(CGRect(x: box.minX, y: box.minY, width: wide, height: h)); put(marked, font.plain, TerminalTheme.ink(theme.text), box.minX, box.minY, c); c.setFillColor(TerminalTheme.ink(theme.cursor)); c.fill(CGRect(x: box.minX, y: box.maxY - 2, width: wide, height: 1.5))
+                c.setFillColor(TerminalTheme.ink(theme.back)); c.fill(CGRect(x: box.minX, y: box.minY, width: wide, height: h)); mark(marked, TerminalTheme.ink(theme.text), box.minX, box.minY, c); c.setFillColor(TerminalTheme.ink(theme.cursor)); c.fill(CGRect(x: box.minX, y: box.maxY - 2, width: wide, height: 1.5))
             } else if hasKeys {
                 c.setFillColor(TerminalTheme.ink(theme.cursor)); c.fill(box)
-                if let l = s.line(s.cursorRow), s.x < l.cells.count, l.cells[s.x].code != 32 { put(s.string(l.cells[s.x]), font.of(l.cells[s.x].style), TerminalTheme.ink(theme.onCursor), box.minX, box.minY, c) }
+                if let l = s.line(s.cursorRow), s.x < l.cells.count, l.cells[s.x].code != 32 { put(l, s.x..<s.x + 1, l.cells[s.x].style, TerminalTheme.ink(theme.onCursor), box.minX, box.minY, c) }
             } else { c.setStrokeColor(TerminalTheme.ink(theme.cursor)); c.setLineWidth(1); c.stroke(box.insetBy(dx: 0.5, dy: 0.5)) }
         }
         if back > 0 { // where in the kept lines this is
@@ -121,8 +92,29 @@ final class TerminalView: NSView, @preconcurrency NSTextInputClient {
             c.setFillColor(TerminalTheme.ink(theme.text, 0.35)); c.addPath(CGPath(roundedRect: CGRect(x: bounds.width - 8, y: y, width: 5, height: tall), cornerWidth: 2.5, cornerHeight: 2.5, transform: nil)); c.fillPath()
         }
     }
-    private func put(_ t: String, _ f: NSFont, _ ink: CGColor, _ x: CGFloat, _ y: CGFloat, _ c: CGContext) {
-        let l = CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: [.font: f, .init(kCTForegroundColorAttributeName as String): ink, .ligature: 0]))
+    /// Places that are drawn together: a run of plain characters that look alike, or one other character.
+    struct Piece: Equatable { var at: Range<Int>, ink: UInt32, ground: UInt32?, style: TerminalStyle }
+    /// held is the cursor's place in this line, or -1. A run ends there, so the character under the cursor is shown by itself.
+    func split(_ l: TerminalLine, _ row: Int, _ held: Int, _ block: ClosedRange<Int>?, _ from: Int) -> [Piece] {
+        var out: [Piece] = [], i = 0; let n = min(l.cells.count, session.screen.columns)
+        while i < n {
+            let cell = l.cells[i]; var j = i + 1
+            if !TerminalGlyphs.joins(cell) { if cell.width == 2 { j = min(i + 2, n) } } else { while j < n, j != held, i != held, l.cells[j].ink == cell.ink, l.cells[j].back == cell.back, l.cells[j].style == cell.style, TerminalGlyphs.joins(l.cells[j]) { j += 1 } }
+            // zsh turns pasted text around to show it; here the band behind the block does that.
+            var style = cell.style; if let block, block.contains(row), row > block.lowerBound || i >= from { style.remove(.inverse) }
+            var ink = cell.ink.rgb(theme.ansi, usual: theme.text), ground = cell.back.rgb(theme.ansi, usual: theme.back); let turned = style.contains(.inverse); if turned { swap(&ink, &ground) }
+            // A separator's colour is the next segment's, so it is never changed.
+            if turned || cell.back != .usual, !(0xe0b0...0xe0d4).contains(cell.code) { ink = TerminalTheme.readable(ink, on: ground) }
+            out.append(Piece(at: i..<j, ink: ink, ground: turned || cell.back != .usual ? ground : nil, style: style)); i = j
+        }
+        return out
+    }
+    private func put(_ l: TerminalLine, _ at: Range<Int>, _ style: TerminalStyle, _ ink: CGColor, _ x: CGFloat, _ y: CGFloat, _ c: CGContext) {
+        let cell = l.cells[at.lowerBound]; if TerminalGlyphs.joins(cell) { glyphs.draw(l.cells[at], style, ink, x, y, c); return }
+        guard cell.width > 0 else { return }; let next = at.lowerBound + 1; glyphs.draw(session.screen.string(cell), cell, roomy: next < session.screen.columns && (next >= l.cells.count || l.cells[next].code == 32), style, ink, x, y, c)
+    }
+    private func mark(_ t: String, _ ink: CGColor, _ x: CGFloat, _ y: CGFloat, _ c: CGContext) {
+        let l = CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: [.font: font.plain, .init(kCTForegroundColorAttributeName as String): ink, .ligature: 0]))
         c.textPosition = CGPoint(x: x, y: y + font.rise); CTLineDraw(l, c)
     }
 
@@ -218,7 +210,7 @@ struct TerminalSurface: NSViewRepresentable {
     let session: TerminalSession, theme: TerminalTheme, accepting: Bool, bright: Bool, switcher: () -> Void
     func makeNSView(context: Context) -> TerminalView { let v = TerminalView(session, theme); v.asked = desk.asked - 1; updateNSView(v, context: context); return v }
     func updateNSView(_ v: TerminalView, context: Context) {
-        v.theme = theme; v.bright = bright; v.switcher = switcher
+        v.theme = theme; v.bright = bright; v.switcher = switcher; v.setAccessibilityLabel("Terminal, " + session.name)
         v.focusChanged = { [weak desk] on in DispatchQueue.main.async { MainActor.assumeIsolated { if desk?.focused != on { desk?.focused = on } } } }
         let returned = accepting && !v.accepting; v.accepting = accepting
         if !accepting { if let w = v.window, w.firstResponder === v { w.makeFirstResponder(nil) } }
