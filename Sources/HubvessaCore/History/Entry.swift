@@ -14,7 +14,7 @@ public struct Entry: Codable, Equatable, Identifiable, Sendable {
             all.append(Entry(id: "\(p)#\(i)", when: d.timeIntervalSince1970, project: x.project ?? "All", kind: x.kind ?? "note", event: x.event, by: x.by ?? "", text: x.text ?? "", links: x.links ?? [], source: (p as NSString).lastPathComponent))
         } }
         for m in try s.decisions() { all.append(Entry(id: m.id, when: m.sent, project: "Messages", kind: "decision", event: m.preview, by: m.name, text: m.body, links: ["Message"] + m.cites, source: "Messages")) }
-        for j in Job.read(h) { all.append(Entry(id: j.id, when: j.started, project: j.name, kind: j.kind == "soak" ? "soak" : "build", event: "\(j.kind.prefix(1).uppercased() + j.kind.dropFirst()): \(j.state)", by: "HubMachine", text: j.detail, source: "build records")) }
+        for j in Job.read(h) { all.append(Entry(id: j.id, when: j.started, project: j.name, kind: j.kind == "soak" ? "soak" : "build", event: "\(j.kind.prefix(1).uppercased() + j.kind.dropFirst()): \(j.state)", by: HubNames.machine, text: j.detail, source: "build records")) }
         return all.sorted { $0.when > $1.when }
     }
     static func find(_ q: String, _ h: HubFolder, _ s: MessageStore) throws -> [Entry] {

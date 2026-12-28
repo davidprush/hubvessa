@@ -76,7 +76,7 @@ extension AppModel {
     /// ssh as Settings, Connection says, with the key the app's own connection uses, unless the session names another host or account.
     func terminalLaunch(_ i: TerminalInfo) throws -> TerminalLaunch {
         guard i.kind == .remote else { return .local() }
-        var a = prefs.address; if !i.host.isEmpty { a.host = i.host; a.account = i.account } else if !i.account.isEmpty { a.account = i.account }
+        var a = prefs.address; if a.here { if i.host.isEmpty { return .local() }; a = Address() }; if !i.host.isEmpty { a.host = i.host; a.account = i.account } else if !i.account.isEmpty { a.account = i.account }
         return try .remote(a, key: a == prefs.address ? (hub as? HubLink)?.key : nil, keys: ThisMac.keys())
     }
     /// Opens Terminal with the block at the prompt. Nothing is run until Return is pressed there.

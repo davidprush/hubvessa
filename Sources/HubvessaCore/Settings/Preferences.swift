@@ -5,7 +5,7 @@ public struct Preferences: Codable, Equatable, Sendable {
     public enum Look: String, Codable, Sendable, CaseIterable { case system, dark, light, huddy, slate
         public var title: String { switch self { case .system: "System (default)"; case .dark: "Dark"; case .light: "Light"; case .huddy: "HUDdy"; case .slate: "HUDdy Slate" } }
     }
-    public enum Way: String, Codable, Sendable, CaseIterable { case local, ssh }
+    public enum Way: String, Codable, Sendable, CaseIterable { case local, ssh, mac }
     public var look = Look.system, way = Way.local
     /// The Mac picked on the local network, and the name or ssh alias used elsewhere.
     public var localHost = "", sshHost = "", account = "", helper = Address.usualHelper
@@ -19,7 +19,7 @@ public struct Preferences: Codable, Equatable, Sendable {
         look = get(.look, n.look); way = get(.way, n.way); localHost = get(.localHost, ""); sshHost = get(.sshHost, ""); account = get(.account, ""); helper = get(.helper, n.helper); notify = get(.notify, true); downloads = get(.downloads, ""); name = get(.name, "")
         library = get(.library, ""); libraryParts = get(.libraryParts, n.libraryParts); libraryZip = get(.libraryZip, false)
     }
-    public var address: Address { Address(host: way == .local ? localHost : sshHost, account: account, helper: helper) }
+    public var address: Address { way == .mac ? .onThisMac(helper) : Address(host: way == .local ? localHost : sshHost, account: account, helper: helper) }
     public var folder: URL { downloads.isEmpty ? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Downloads/Hubvessa") : URL(fileURLWithPath: downloads) }
     public var libraryFolder: URL { library.isEmpty ? LibraryOrder.usual : URL(fileURLWithPath: library) }
 }

@@ -1,14 +1,14 @@
-// hubvessactl: how Strategist reads and answers from a shell on HubMachine.
+// hubvessactl: how the Coordinator reads and answers from a shell on HubMachine.
 import Foundation
 
 public enum ShellCommands {
     public static let help = """
-        hubvessactl keeps Hubvessa's messages on this Mac. It speaks as Strategist unless --as owner is given.
+        hubvessactl keeps Hubvessa's messages on this Mac. It speaks as \(HubNames.bot) unless --as owner is given.
 
           init                              prepare the store and say where it is
           status                            counts, unread, store location, helper version, wake and notices
           inbox [--json]                    messages not read yet; looking does not mark them
-          show [THREAD] [--limit N] [--json] a conversation, oldest first (THREAD: strategist, decisions, daily-plan)
+          show [THREAD] [--limit N] [--json] a conversation, oldest first (THREAD: \(HubNames.key), decisions, daily-plan)
           read ID... | read --all           mark messages as read
           mark-read THREAD|ID... [--json]   mark a whole conversation, or single messages, as read right away
           reply ID TEXT                     answer a message; also marks it read and replied
@@ -17,8 +17,8 @@ public enum ShellCommands {
                --attach FILE  --cite LABEL  --decision   (for reply and send; --attach and --cite may repeat)
           react ID 👍|👎|❤️ [--json]          add a reaction, or take it back when it is there
           activity set THREAD "TEXT" [--ttl SECONDS] [--json]
-                                            show "Strategist is working…" in the app, for 600 seconds unless --ttl says otherwise
-          activity clear THREAD [--json]    stop showing it; storing a message there as Strategist does that too
+                                            show "\(HubNames.bot) is working…" in the app, for 600 seconds unless --ttl says otherwise
+          activity clear THREAD [--json]    stop showing it; storing a message there as \(HubNames.bot) does that too
           get ATTACHMENT-ID --to FOLDER     copy an attachment out and check its SHA-256
           search [WORDS] [--type KIND]      plain full-text search; KIND is code, images, decisions, questions or pinned, and may repeat
           export --out FOLDER [--include PARTS] [--zip] [--json]
@@ -27,12 +27,16 @@ public enum ShellCommands {
           export --verify FOLDER [--json]   check an earlier export against its SHA256SUMS.txt; nothing is written
           serve                             answer the Hubvessa app over standard input and output
 
+        \(HubCommands.help.trimmingCharacters(in: .newlines))
+
         TEXT may be - to read it from standard input. Short ids (the first 8 characters) are fine.
         The store is ~/Hubvessa/store, or HUBVESSA_STORE when that is set.
         """
     /// Returns what to print. Throws a readable error.
     public static func run(_ args: [String], store open: () throws -> MessageStore, input: () -> Data = { FileHandle.standardInput.readDataToEndOfFile() }) throws -> String {
-        var words: [String] = [], attach: [String] = [], cites: [String] = [], side = Side.strategist, json = false, all = false, decision = false, limit = 40, to: String?, quoting: String?, ttl = Activity.usual, kinds: [SearchKind] = [], out: String?, include: String?, zip = false, verify = false
+        // The hub's own commands have options of their own, so they are looked at first.
+        if let v = args.first, HubCommands.verbs.contains(v) { return args.contains("--help") ? help : try HubCommands.run(args, base: MessageStore.home().deletingLastPathComponent(), input: input) }
+        var words: [String] = [], attach: [String] = [], cites: [String] = [], side = Side.bot, json = false, all = false, decision = false, limit = 40, to: String?, quoting: String?, ttl = Activity.usual, kinds: [SearchKind] = [], out: String?, include: String?, zip = false, verify = false
         var i = 1, plain = false
         func value(_ o: String) throws -> String { i += 1; guard i < args.count else { throw HubError("\(o) needs a value.") }; return args[i] }
         while i < args.count {
@@ -54,13 +58,14 @@ public enum ShellCommands {
                 case "--reply-to": quoting = try value(a)
                 case "--ttl": guard let n = Double(try value(a)) else { throw HubError("--ttl needs a number of seconds.") }; ttl = n
                 case "--limit": guard let n = Int(try value(a)), n > 0 else { throw HubError("--limit needs a number.") }; limit = n
-                case "--as": guard let s = Side(rawValue: try value(a)) else { throw HubError("--as takes owner or strategist.") }; side = s
+                case "--as": guard let s = Side(rawValue: try value(a)) else { throw HubError("--as takes owner or \(HubNames.key).") }; side = s
                 default: if a.hasPrefix("--") { throw HubError("Unknown option \(a). Run hubvessactl help.") }; words.append(a)
                 }
             }
             i += 1
         }
         guard let verb = args.first, !["help", "--help", "-h"].contains(verb) else { return help }
+        if ["version", "--version"].contains(verb) { return HelperVersion.current }
         func place(_ p: String) -> URL { URL(fileURLWithPath: (p as NSString).expandingTildeInPath) }
         if verb == "export", verify, out == nil {
             guard words.count == 1 else { throw HubError("Use: hubvessactl export --verify FOLDER") }
@@ -81,7 +86,7 @@ public enum ShellCommands {
         func store(_ thread: String, _ text: String, answering: String?) throws -> String {
             guard !text.isEmpty || !attach.isEmpty else { throw HubError("There is no text to store. Give TEXT, or - to read it from standard input.") }
             let files = try attach.map { try s.receive(file: URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath)) }
-            let m = try s.add(Message(thread: thread, from: side, name: side == .strategist ? "Strategist" : NSFullUserName(), body: text, replyTo: answering, decision: decision, cites: cites, files: files))
+            let m = try s.add(Message(thread: thread, from: side, name: side == .bot ? HubNames.bot : NSFullUserName(), body: text, replyTo: answering, decision: decision, cites: cites, files: files))
             return json ? try encoded(m) : "stored \(m.id.prefix(8)) in \(m.thread)"
         }
         guard quoting == nil || verb == "send" else { throw HubError("--reply-to goes with send. Reply already names the message it answers.") }
@@ -91,12 +96,12 @@ public enum ShellCommands {
             let t = try s.snapshot(for: side, thread: nil), now = try s.activity().values.sorted { $0.thread < $1.thread }
             return (["store   \(s.folder.path)", "models  none", "helper  \(HelperVersion.current), proposals format \(HelperVersion.format)", "schema  \(try s.schema)", "wake    \(Wake.read(s.folder.deletingLastPathComponent()).line)"] + proposals.notices().map { "notice  \($0)" } + t.threads.map { "\($0.id.padding(toLength: 12, withPad: " ", startingAt: 0)) \($0.total) messages, \($0.unread) unread by \(side.rawValue)" } + now.map { "working \($0.thread)\($0.text.isEmpty ? "" : ", \($0.text)"), until \(stamp($0.expires))" }).joined(separator: "\n")
         case "inbox": let m = try s.unread(for: side); return json ? try encoded(m) : m.isEmpty ? "Nothing new." : m.map { text($0, s) }.joined(separator: "\n\n")
-        case "show": let m = try s.snapshot(for: side, thread: words.first ?? "strategist", limit: limit).messages; return json ? try encoded(m) : m.isEmpty ? "No messages." : m.map { text($0, s) }.joined(separator: "\n\n")
+        case "show": let m = try s.snapshot(for: side, thread: words.first ?? HubNames.key, limit: limit).messages; return json ? try encoded(m) : m.isEmpty ? "No messages." : m.map { text($0, s) }.joined(separator: "\n\n")
         case "read":
             guard all != !words.isEmpty else { throw HubError("Give message ids, or --all.") }
             return "marked \(try s.markRead(by: side, ids: try words.map { try full($0).id })) as read"
         case "mark-read":
-            guard !words.isEmpty else { throw HubError("Give a conversation (strategist, decisions or daily-plan) or message ids.") }
+            guard !words.isEmpty else { throw HubError("Give a conversation (\(HubNames.key), decisions or daily-plan) or message ids.") }
             let known = Set(try s.snapshot(for: side, thread: nil).threads.map(\.id)), threads = words.filter(known.contains), ids = try words.filter { !known.contains($0) }.map { try full($0).id }
             var n = 0
             for t in threads { n += try s.markRead(by: side, thread: t) }
@@ -104,7 +109,7 @@ public enum ShellCommands {
             return json ? try encoded(Marked(marked: n, threads: threads, ids: ids)) : "marked \(n) as read"
         case "react":
             guard words.count == 2 else { throw HubError("Use: hubvessactl react ID \(Reaction.all.joined(separator: "|"))") }
-            let m = try s.react(try full(words[0]).id, words[1], by: side, name: side == .strategist ? "Strategist" : NSFullUserName())
+            let m = try s.react(try full(words[0]).id, words[1], by: side, name: side == .bot ? HubNames.bot : NSFullUserName())
             guard !json, let e = Reaction.known(words[1]) else { return try encoded(m) }
             return m.reacted(side, e) ? "added \(e) to \(m.id.prefix(8))" : "removed \(e) from \(m.id.prefix(8))"
         case "activity":
@@ -119,7 +124,7 @@ public enum ShellCommands {
         case "reply":
             guard let f = words.first else { throw HubError("Give the id of the message to answer.") }
             let m = try full(f); return try store(m.thread, body(words.dropFirst()), answering: m.id)
-        case "send": guard let t = words.first else { throw HubError("Give a conversation: strategist, decisions or daily-plan.") }; return try store(t, body(words.dropFirst()), answering: quoting.map { try full($0).id })
+        case "send": guard let t = words.first else { throw HubError("Give a conversation: \(HubNames.key), decisions or daily-plan.") }; return try store(t, body(words.dropFirst()), answering: quoting.map { try full($0).id })
         case "get":
             guard let id = words.first, let to else { throw HubError("Use: hubvessactl get ATTACHMENT-ID --to FOLDER") }
             guard let a = try s.attachment(id) else { throw HubError("No attachment has the id \(id).") }

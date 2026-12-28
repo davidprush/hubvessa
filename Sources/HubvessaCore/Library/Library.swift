@@ -100,12 +100,12 @@ public enum Library {
         }
 
         mutating func fill(_ parts: Set<LibraryPart>) async throws {
-            progress(LibraryProgress(0, 0, "Looking at HubMachine"))
+            progress(LibraryProgress(0, 0, "Looking at \(HubNames.machine)"))
             var threads: [(Conversation, [Message])] = []
             if !parts.isDisjoint(with: [.messages, .attachments, .metadata]) {
                 for c in try await hub.call(Request(.sync)).snapshot?.threads ?? [] {
                     var q = Request(.sync); q.thread = c.id; q.limit = 1_000_000
-                    guard let s = try await hub.call(q).snapshot else { throw HubError("HubMachine did not send the conversation \(c.title).") }
+                    guard let s = try await hub.call(q).snapshot else { throw HubError("\(HubNames.machine) did not send the conversation \(c.title).") }
                     threads.append((c, s.messages)); messages += s.messages.count
                 }
             }
@@ -129,7 +129,7 @@ public enum Library {
                 try write(e.encode(threads.flatMap(\.1)), path("messages", "messages.json"))
                 try step("messages.sqlite")
                 do {
-                    guard let a = try await hub.call(Request(.library)).attachment else { throw HubError("HubMachine did not make a copy.") }
+                    guard let a = try await hub.call(Request(.library)).attachment else { throw HubError("\(HubNames.machine) did not make a copy.") }
                     try await fetch(a, to: path("messages", "messages.sqlite"), from: .library)
                 } catch let e as HubError { leftOut.append("messages.sqlite: \(e.text)") }
             }
@@ -144,7 +144,7 @@ public enum Library {
             let p = path((f.path as NSString).deletingLastPathComponent, f.name)
             for again in [true, false] {
                 var q = Request(.look); q.path = f.path
-                guard let n = try await hub.call(q).look?.file, let sum = n.sha256 else { throw HubError("HubMachine did not send it.") }
+                guard let n = try await hub.call(q).look?.file, let sum = n.sha256 else { throw HubError("\(HubNames.machine) did not send it.") }
                 do { try await fetch(Attachment(id: f.path, name: f.name, size: n.size, sha256: sum), to: p, from: .piece); break } catch let e as HubError { if !again { throw e } }
             }
             // The hub never lists key files. A key pasted into another file stays behind too.

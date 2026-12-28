@@ -57,7 +57,7 @@ struct GraphTab: View {
         let g = m.graph, shown = g.shown(kinds: m.graphPick.kinds)
         Halves("graph", 0.28) {
             Panel("GRAPH", "\(shown.nodes.count) nodes · \(shown.links.count) links · click a node to see its links", fill: true) {
-                if shown.nodes.isEmpty { Waiting(m: m, title: "Nothing to draw yet", text: "The graph is drawn from the roadmap, rules, skills, history and messages on HubMachine.") }
+                if shown.nodes.isEmpty { Waiting(m: m, title: "Nothing to draw yet", text: "The graph is drawn from the roadmap, rules, skills, history and messages on \(HubNames.machine).") }
                 else { GraphCanvas(m: m) }
                 if m.graphPick.missing { Note("No node has that name.", .warn) }
             }
@@ -72,9 +72,10 @@ struct GraphCanvas: View {
         GeometryReader { geo in
             let size = geo.size, g = m.graph.shown(kinds: m.graphPick.kinds), sel = m.graphNode?.id
             let near = Set(g.links.filter { $0.from == sel || $0.to == sel }.flatMap { [$0.from, $0.to] })
+            let z = m.graphPick.zoom, panX = m.graphPick.panX, panY = m.graphPick.panY // read here, where the view is on the main actor, and not inside the drawing
             ZStack(alignment: .topTrailing) {
                 Canvas { c, s in
-                    func at(_ n: GraphNode) -> CGPoint { point(n, s) }
+                    func at(_ n: GraphNode) -> CGPoint { CGPoint(x: s.width / 2 + (n.x * s.width * 0.5) * z + panX, y: s.height / 2 + (n.y * s.height * 0.5) * z + panY) }
                     for l in g.links {
                         guard let a = g.nodes.first(where: { $0.id == l.from }), let b = g.nodes.first(where: { $0.id == l.to }) else { continue }
                         let lit = sel != nil && (l.from == sel || l.to == sel)
@@ -177,7 +178,7 @@ struct GraphDetails: View {
         }
         let files = n.map { m.linkedFiles($0) } ?? []
         Panel("LINKED FILES", files.count > 2 ? "2 shown of \(files.count)" : "\(files.count)") {
-            if files.isEmpty { Para("No file on HubMachine is named after this node.", .muted) }
+            if files.isEmpty { Para("No file on \(HubNames.machine) is named after this node.", .muted) }
             ForEach(files.prefix(2), id: \.path) { f in Button { m.folder = (f.path as NSString).deletingLastPathComponent; m.tab = .files; Task { await m.openFolder(m.folder); await m.pickFile(f.path) } } label: {
                 HStack(spacing: 6) { Note((f.name as NSString).pathExtension.uppercased(), .accent, size: 10).frame(width: 26, alignment: .leading); Name(f.name) }.contentShape(Rectangle())
             }.buttonStyle(.plain) }

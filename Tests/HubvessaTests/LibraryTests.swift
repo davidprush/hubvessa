@@ -13,7 +13,7 @@ final class Listener: Hub, @unchecked Sendable {
 struct Before100: Hub {
     let inner: any Hub
     func call(_ q: Request) async throws -> Reply {
-        if q.op == .library { throw HubError("HubMachine did not understand the request. Update hubvessactl there.") }
+        if q.op == .library { throw HubError("\(HubNames.machine) did not understand the request. Update hubvessactl there.") }
         var q = q; q.kinds = nil; return try await inner.call(q)
     }
 }
@@ -34,18 +34,18 @@ final class LibraryTests: Scratch {
         let all = try tree(out), sums = try LibrarySums.read(String(decoding: XCTUnwrap(all[LibrarySums.name]), as: UTF8.self)); XCTAssertEqual(Set(sums.map(\.path)), Set(all.keys).subtracting([LibrarySums.name]), "every file but the list itself is listed"); XCTAssertEqual(r.check.files, sums.count); XCTAssertEqual(r.check.bytes, all.filter { $0.key != LibrarySums.name }.values.reduce(0) { $0 + $1.count })
         for x in sums { XCTAssertEqual(Checksum.of(try XCTUnwrap(all[x.path])), x.sha256, x.path) }
         let (code, said) = try run("/usr/bin/shasum", ["-a", "256", "-c", LibrarySums.name], in: out); XCTAssertEqual(code, 0, said)
-        for p in ["INDEX.md", "index.html", "manifest.json", "messages/strategist.md", "messages/decisions.md", "messages/daily-plan.md", "messages/messages.json", "messages/messages.sqlite"] { XCTAssertNotNil(all[p], p) }
+        for p in ["INDEX.md", "index.html", "manifest.json", "messages/\(HubNames.key).md", "messages/decisions.md", "messages/daily-plan.md", "messages/messages.json", "messages/messages.sqlite"] { XCTAssertNotNil(all[p], p) }
         for d in ["attachments/", "plans/", "roadmap/", "skills/"] { XCTAssertTrue(all.keys.contains { $0.hasPrefix(d) }, d) }
-        let page = String(decoding: all["messages/strategist.md"]!, as: UTF8.self); XCTAssertTrue(page.contains("ls -la")); XCTAssertTrue(page.contains("../attachments/"), "attachments are linked beside it")
+        let page = String(decoding: all["messages/\(HubNames.key).md"]!, as: UTF8.self); XCTAssertTrue(page.contains("ls -la")); XCTAssertTrue(page.contains("../attachments/"), "attachments are linked beside it")
         let html = String(decoding: all["index.html"]!, as: UTF8.self); XCTAssertFalse(html.contains("<script")); XCTAssertFalse(html.contains("http://")); XCTAssertFalse(html.contains("https://"), "nothing is fetched from anywhere")
         let kept = try JSONDecoder().decode([Message].self, from: all["messages/messages.json"]!); XCTAssertEqual(kept.count, r.messages); XCTAssertEqual(r.messages, try s.snapshot(for: .owner, thread: nil).threads.reduce(0) { $0 + $1.total })
-        let copy = folder.appending(path: "copy"); try fm.createDirectory(at: copy, withIntermediateDirectories: true); try all["messages/messages.sqlite"]!.write(to: copy.appending(path: "messages.sqlite")); XCTAssertEqual(try MessageStore(copy).snapshot(for: .owner, thread: "strategist").messages.map(\.body), try s.snapshot(for: .owner, thread: "strategist").messages.map(\.body), "the copy opens by itself")
+        let copy = folder.appending(path: "copy"); try fm.createDirectory(at: copy, withIntermediateDirectories: true); try all["messages/messages.sqlite"]!.write(to: copy.appending(path: "messages.sqlite")); XCTAssertEqual(try MessageStore(copy).snapshot(for: .owner, thread: HubNames.key).messages.map(\.body), try s.snapshot(for: .owner, thread: HubNames.key).messages.map(\.body), "the copy opens by itself")
         XCTAssertEqual(try tree(folder.appending(path: "hub")), before, "the hub is only read"); XCTAssertTrue(Set(l.asked).isSubset(of: [.sync, .list, .look, .get, .piece, .library]), "\(Set(l.asked))"); XCTAssertEqual(try fm.contentsOfDirectory(atPath: s.folder.appending(path: "incoming").path), [], "the copy is gone once read")
         XCTAssertEqual(try fm.contentsOfDirectory(atPath: out.deletingLastPathComponent().path), ["Hubvessa Library"], "nothing unfinished stays")
     }
     func testOnlyTheChosenPartsAreThere() async throws {
         let s = try full(), h = LocalHub(Service(s))
-        for (parts, has, not) in [([.messages], ["messages/strategist.md"], ["messages/messages.json", "attachments", "plans"]), ([.metadata], ["messages/messages.json", "messages/messages.sqlite"], ["messages/strategist.md"]), ([.plans], ["plans"], ["messages", "roadmap"]), ([.attachments], ["attachments"], ["messages"]), ([.skills, .roadmap], ["skills", "roadmap"], ["plans", "attachments"])] as [(Set<LibraryPart>, [String], [String])] {
+        for (parts, has, not) in [([.messages], ["messages/\(HubNames.key).md"], ["messages/messages.json", "attachments", "plans"]), ([.metadata], ["messages/messages.json", "messages/messages.sqlite"], ["messages/\(HubNames.key).md"]), ([.plans], ["plans"], ["messages", "roadmap"]), ([.attachments], ["attachments"], ["messages"]), ([.skills, .roadmap], ["skills", "roadmap"], ["plans", "attachments"])] as [(Set<LibraryPart>, [String], [String])] {
             let r = try await Library.export(LibraryOrder(to: out, parts: parts), over: h); XCTAssertTrue(r.check.ok)
             for p in has { XCTAssertTrue(fm.fileExists(atPath: out.appending(path: p).path), "\(parts) \(p)") }; for p in not { XCTAssertFalse(fm.fileExists(atPath: out.appending(path: p).path), "\(parts) \(p)") }
         }
@@ -54,16 +54,16 @@ final class LibraryTests: Scratch {
     }
     func testTamperingIsFoundByName() async throws {
         _ = try await Library.export(LibraryOrder(to: out), over: LocalHub(Service(try full()))); XCTAssertTrue(try LibrarySums.check(out).ok)
-        let f = out.appending(path: "messages/strategist.md"), was = try Data(contentsOf: f); var d = was; d[d.count / 2] ^= 1; try d.write(to: f)
-        var c = try LibrarySums.check(out); XCTAssertEqual(c.changed, ["messages/strategist.md"]); XCTAssertFalse(c.ok); XCTAssertTrue(c.line.contains("1 changed")); XCTAssertEqual(c.groups.first { $0.name == "messages/strategist.md" }?.ok, false)
+        let f = out.appending(path: "messages/\(HubNames.key).md"), was = try Data(contentsOf: f); var d = was; d[d.count / 2] ^= 1; try d.write(to: f)
+        var c = try LibrarySums.check(out); XCTAssertEqual(c.changed, ["messages/\(HubNames.key).md"]); XCTAssertFalse(c.ok); XCTAssertTrue(c.line.contains("1 changed")); XCTAssertEqual(c.groups.first { $0.name == "messages/\(HubNames.key).md" }?.ok, false)
         try was.write(to: f); try fm.removeItem(at: out.appending(path: "INDEX.md")); try Data("x".utf8).write(to: out.appending(path: "plans/new.md")); c = try LibrarySums.check(out); XCTAssertEqual(c.missing, ["INDEX.md"]); XCTAssertEqual(c.extra, ["plans/new.md"]); XCTAssertEqual(c.changed, [])
         // A link with the right content is still a change.
-        try fm.moveItem(at: f, to: folder.appending(path: "elsewhere.md")); try fm.createSymbolicLink(at: f, withDestinationURL: folder.appending(path: "elsewhere.md")); XCTAssertEqual(try LibrarySums.check(out).changed, ["messages/strategist.md"])
+        try fm.moveItem(at: f, to: folder.appending(path: "elsewhere.md")); try fm.createSymbolicLink(at: f, withDestinationURL: folder.appending(path: "elsewhere.md")); XCTAssertEqual(try LibrarySums.check(out).changed, ["messages/\(HubNames.key).md"])
         fails("not a file and its SHA-256") { _ = try LibrarySums.read(String(repeating: "a", count: 64) + "  ../../etc/hosts") }; fails("no export to check") { _ = try LibrarySums.check(self.folder) }
     }
     func testAnEarlierExportIsReplacedOnlyWhenItIsUntouched() async throws {
         let s = try full(), h = LocalHub(Service(s)); _ = try await Library.export(LibraryOrder(to: out), over: h)
-        try s.add(message("One more")); let r = try await Library.export(LibraryOrder(to: out), over: h); XCTAssertNil(r.kept); XCTAssertTrue(try String(contentsOf: out.appending(path: "messages/strategist.md"), encoding: .utf8).contains("One more")); XCTAssertEqual(try fm.contentsOfDirectory(atPath: out.deletingLastPathComponent().path).count, 1)
+        try s.add(message("One more")); let r = try await Library.export(LibraryOrder(to: out), over: h); XCTAssertNil(r.kept); XCTAssertTrue(try String(contentsOf: out.appending(path: "messages/\(HubNames.key).md"), encoding: .utf8).contains("One more")); XCTAssertEqual(try fm.contentsOfDirectory(atPath: out.deletingLastPathComponent().path).count, 1)
         try Data("my note".utf8).write(to: out.appending(path: "note.md")); let k = try await Library.export(LibraryOrder(to: out), over: h), aside = try XCTUnwrap(k.kept); XCTAssertEqual(try String(contentsOf: URL(fileURLWithPath: aside).appending(path: "note.md"), encoding: .utf8), "my note"); XCTAssertTrue(try LibrarySums.check(out).ok)
         let mine = folder.appending(path: "mine"); try fm.createDirectory(at: mine, withIntermediateDirectories: true); try Data("mine".utf8).write(to: mine.appending(path: "a.txt"))
         do { _ = try await Library.export(LibraryOrder(to: mine), over: h); XCTFail() } catch { XCTAssertTrue(error.localizedDescription.contains("holds other files")) }; XCTAssertEqual(try fm.contentsOfDirectory(atPath: mine.path), ["a.txt"])
@@ -89,7 +89,7 @@ final class LibraryTests: Scratch {
     func testNamesThatWouldClashOrBreakOut() async throws {
         let s = try store(); func a(_ n: String) throws -> Attachment { let d = Data(n.utf8); return try s.receive(UUID().uuidString, name: n, offset: 0, data: d, sha256: Checksum.of(d))! }
         try s.add(message("Fence\n```\nnever closed", files: [try a("Same.txt"), try a("same.txt")])); try s.add(message("# After")); let r = try await Library.export(LibraryOrder(to: out, parts: [.messages, .attachments]), over: LocalHub(Service(s))); XCTAssertTrue(r.check.ok); XCTAssertEqual(try fm.contentsOfDirectory(atPath: out.appending(path: "attachments").path).count, 2)
-        let t = try String(contentsOf: out.appending(path: "messages/strategist.md"), encoding: .utf8); XCTAssertEqual(t.components(separatedBy: "```").count - 1, 2, "an open fence is closed before the next message")
+        let t = try String(contentsOf: out.appending(path: "messages/\(HubNames.key).md"), encoding: .utf8); XCTAssertEqual(t.components(separatedBy: "```").count - 1, 2, "an open fence is closed before the next message")
     }
 
     // MARK: The command
@@ -107,8 +107,8 @@ final class LibraryTests: Scratch {
 
     /// Every kind of older store, opened by this version: same rows, and exported whole.
     func testStoresFromBeforeAreKeptWholeAndExported() async throws {
-        let s = try store(); for i in 0..<5 { try s.add(message("Old \(i)?", i % 2 == 0 ? .owner : .strategist)) }; let was = try s.snapshot(for: .owner, thread: "strategist").messages.map(\.body)
+        let s = try store(); for i in 0..<5 { try s.add(message("Old \(i)?", i % 2 == 0 ? .owner : .bot)) }; let was = try s.snapshot(for: .owner, thread: HubNames.key).messages.map(\.body)
         try s.sql.run("DROP TABLE reactions"); try s.sql.run("DROP TABLE activity"); try s.sql.run("DELETE FROM meta WHERE key='schema'")
-        let again = try store(); XCTAssertEqual(try again.snapshot(for: .owner, thread: "strategist").messages.map(\.body), was); let r = try await Library.export(LibraryOrder(to: out), over: LocalHub(Service(again))); XCTAssertEqual(r.messages, 5); XCTAssertTrue(r.check.ok); XCTAssertEqual(try again.search("", kinds: [.questions]).count, 5)
+        let again = try store(); XCTAssertEqual(try again.snapshot(for: .owner, thread: HubNames.key).messages.map(\.body), was); let r = try await Library.export(LibraryOrder(to: out), over: LocalHub(Service(again))); XCTAssertEqual(r.messages, 5); XCTAssertTrue(r.check.ok); XCTAssertEqual(try again.search("", kinds: [.questions]).count, 5)
     }
 }

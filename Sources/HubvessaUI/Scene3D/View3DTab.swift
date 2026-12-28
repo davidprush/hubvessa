@@ -34,7 +34,7 @@ struct View3DSide: View {
             ForEach(s.nodes.filter { $0.kind == .project }) { n in
                 SideRow(lit: n.id == m.sceneNode?.id) { m.viewPick.selected = n.id } _: { Dot(.cyan); Name(n.name); Spacer(minLength: 4); if let st = n.step { Note(st.title.lowercased(), .muted) } }
             }
-            if !s.nodes.contains(where: { $0.kind == .project }) { Para(m.records == nil ? "Projects appear when the roadmap is read from HubMachine." : "The roadmap on HubMachine lists no projects.") }
+            if !s.nodes.contains(where: { $0.kind == .project }) { Para(m.records == nil ? "Projects appear when the roadmap is read from \(HubNames.machine)." : "The roadmap on \(HubNames.machine) lists no projects.") }
         }
     }
 }

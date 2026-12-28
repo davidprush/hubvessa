@@ -1,4 +1,4 @@
-// The colours inside a bubble, so text reads the same on the owner's blue one and Strategist's neutral one.
+// The colours inside a bubble, so text reads the same on the owner's blue one and the Coordinator's neutral one.
 import SwiftUI
 import HubvessaCore
 

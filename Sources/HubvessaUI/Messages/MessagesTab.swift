@@ -12,7 +12,7 @@ struct MessagesSide: View {
     @Environment(\.pal) private var p
     @ObservedObject var m: AppModel
     var body: some View {
-        let list = m.snap.threads.isEmpty ? [Conversation(id: "strategist", title: "Strategist")] : m.snap.threads
+        let list = m.snap.threads.isEmpty ? [Conversation(id: HubNames.key, title: HubNames.bot)] : m.snap.threads
         VStack(alignment: .leading, spacing: 6) {
             Head("CONVERSATIONS · \(list.count)")
             ForEach(Array(list.enumerated()), id: \.element.id) { i, c in
@@ -20,6 +20,7 @@ struct MessagesSide: View {
                     Dot([Tone.accent, .cyan, .plum][i % 3]); Name(c.title); Spacer(minLength: 4); Note(c.unread > 0 ? "\(c.unread) new" : "thread")
                 }
             }
+            if let r = m.roster { BotRows(m: m, roster: r) }
             Head("PINNED")
             if m.snap.pinned.isEmpty { Note("Right-click a message to pin it", .muted, size: 11).padding(.horizontal, 1) }
             ForEach(m.snap.pinned.prefix(5)) { x in SideRow(lit: false) { m.reveal(x) } _: { Note(x.preview) }.help(x.body) }
@@ -27,7 +28,7 @@ struct MessagesSide: View {
             SearchBox(m: m)
             Spacer(minLength: 0)
             Panel("DELIVERY") {
-                Para("Sent → stored on HubMachine → read by Strategist → reply stored → shown here.")
+                Para("Sent → stored on \(HubNames.machine) → read by \(HubNames.bot) → reply stored → shown here.")
                 Wrap { Pill(.good, "sent"); Pill(.good, "stored"); Pill(.accent, "read"); Pill(.cyan, "replied") }
             }
         }
@@ -36,7 +37,7 @@ struct MessagesSide: View {
 struct MessagesStrip: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        Pill(.accent, "THREAD · \(m.title.uppercased())"); Pill(.good, "NO BROWSER NEEDED"); Pill(.plain, "STORED ON HUBMACHINE")
+        Pill(.accent, "THREAD · \(m.title.uppercased())"); Pill(.good, "NO BROWSER NEEDED"); Pill(.plain, "STORED ON \(HubNames.machine.uppercased())")
         Spacer()
         Segments(["All", "Files", "Decisions"], m.showing.rawValue) { m.showing = Showing(rawValue: $0)! }
         Btn("Mark read") { m.markRead() }.disabled((m.current?.unread ?? 0) == 0 || !m.online)
@@ -66,9 +67,9 @@ struct Timeline: View {
         let list = m.shown
         if list.isEmpty {
             switch m.link {
-            case .looking: Vacant("Connecting to HubMachine", "Messages appear here in a moment.")
-            case .offline(let t): Vacant("HubMachine is not connected", t)
-            case .online: Vacant(m.showing == .all ? "No messages yet" : m.showing == .files ? "No attachments here" : "No decisions here", m.showing == .all ? "Write the first one below. It is stored on HubMachine for Strategist to read." : m.showing == .files ? "Messages with attachments are listed here." : "Right-click a message to mark it as a decision.")
+            case .looking: Vacant("Connecting to \(HubNames.machine)", "Messages appear here in a moment.")
+            case .offline(let t): Vacant("\(HubNames.machine) is not connected", t)
+            case .online: Vacant(m.showing == .all ? "No messages yet" : m.showing == .files ? "No attachments here" : "No decisions here", m.showing == .all ? "Write the first one below. It is stored on \(HubNames.machine) for \(HubNames.bot) to read." : m.showing == .files ? "Messages with attachments are listed here." : "Right-click a message to mark it as a decision.")
             }
         } else {
             ScrollViewReader { r in
@@ -113,6 +114,7 @@ struct Bubble: View {
                 VStack(alignment: .leading, spacing: 5) {
                     if let q = m.quote(of: x) { QuoteHeader(quote: q, ink: BubbleInk(p, mine: mine)) { m.jump(to: q.id) } }
                     if !x.body.isEmpty { MessageBody(id: x.id, text: x.body, mine: mine).equatable().environment(\.handoff, Handoff(model: m, message: x)) }
+                    if x.questions != nil { QuestionCard(m: m, x: x, width: width - gap - 22) }
                     if !pictures.isEmpty { GalleryStrip(m: m, files: pictures, width: width - gap - 22) }
                     if !x.cites.isEmpty { Wrap(gap: 3) { ForEach(Array(x.cites.enumerated()), id: \.offset) { _, c in Text(c).font(p.label(10.5, .semibold)).foregroundStyle(tag).padding(.horizontal, 5).padding(.vertical, 1).overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(tag.opacity(0.55), lineWidth: p.native ? 0.75 : 1)) } } }
                     ForEach(others) { f in
@@ -175,11 +177,13 @@ struct Composer: View {
                 }
             }
             ReplyBar(m: m)
+            HintList(m: m)
             HStack(spacing: 8) {
                 Pick("＋", label: "More") { Button("Attach files…") { m.chooseFiles() }; Button(m.draft.decision ? "Send as a normal message" : "Send as a decision") { m.draft.decision.toggle() } }.disabled(m.sending != nil)
                 TextField("", text: Binding(get: { m.typed }, set: { m.typed = $0 }), prompt: Text("Message \(m.title)…").foregroundStyle(p.mu), axis: .vertical).lineLimit(1...5)
-                    .textFieldStyle(.plain).font(.ui(12.5)).foregroundStyle(p.tx).focused($typing).onSubmit { m.send(); typing = true }
-                    .onKeyPress(.escape) { guard m.draft.replyTo != nil, m.sending == nil else { return .ignored }; m.cancelReply(); return .handled }
+                    .textFieldStyle(.plain).font(.ui(12.5)).foregroundStyle(p.tx).focused($typing).onSubmit { if !m.takeHint() { m.send() }; typing = true }
+                    .onKeyPress(.tab) { m.takeHint() ? .handled : .ignored }.onKeyPress(.upArrow) { m.moveHint(-1) ? .handled : .ignored }.onKeyPress(.downArrow) { m.moveHint(1) ? .handled : .ignored }.onChange(of: m.typed) { m.readyHints() }
+                    .onKeyPress(.escape) { if m.closeHints() { return .handled }; guard m.draft.replyTo != nil, m.sending == nil else { return .ignored }; m.cancelReply(); return .handled }
                     .onChange(of: m.replyAsked) { typing = true }.disabled(m.sending != nil).accessibilityLabel("Message")
                     .padding(.horizontal, 10).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: p.native ? 7 : 5).fill(p.field)).overlay(RoundedRectangle(cornerRadius: p.native ? 7 : 5).strokeBorder(p.native ? p.bd : p.bs, lineWidth: p.hair))
                 Btn("Attach") { m.chooseFiles() }.disabled(m.sending != nil)
@@ -187,7 +191,7 @@ struct Composer: View {
             }
         }
         .background(PasteCatcher { m.dialog == nil && m.lightbox == nil && m.switcher == nil && m.paste() })
-        .background(KeyWatch { e, w in e.keyCode == 126 && e.isBare && !w.isComposingText && m.composeUp(typing: writing, inText: w.isEditingText) })
+        .background(KeyWatch { e, w in e.keyCode == 126 && e.isBare && !w.isComposingText && m.hints.isEmpty && m.composeUp(typing: writing, inText: w.isEditingText) })
         .dropDestination(for: URL.self) { u, _ in m.attach(u); return true }
     }
     func chip(_ t: String, _ remove: @escaping () -> Void) -> some View {
@@ -219,10 +223,10 @@ struct ThreadDetails: View {
     var body: some View {
         Fits("thread details") { VStack(spacing: 12) {
             Panel("THREAD DETAILS") {
-                VStack(spacing: 0) { Pair("With", "Strategist"); Pair("Messages today", "\(m.today)"); Pair("Attachments", "\(m.threadFiles.count)"); Pair("Stored on", "HubMachine"); Pair("Search", "full-text") }
+                VStack(spacing: 0) { Pair("With", HubNames.bot); Pair("Messages today", "\(m.today)"); Pair("Attachments", "\(m.threadFiles.count)"); Pair("Stored on", HubNames.machine); Pair("Search", "full-text") }
             }
             if m.showsReceipts { ReceiptList(m: m) } else { Panel("HOW A REPLY ARRIVES") {
-                Para("1. You send from any desk Mac.\n2. HubMachine stores the message.\n\(m.wakeStep)\n4. Strategist reads it and writes a reply.\n5. The reply appears in this thread.")
+                Para("1. You send from any desk Mac.\n2. \(HubNames.machine) stores the message.\n\(m.wakeStep)\n4. \(HubNames.bot) reads it and writes a reply.\n5. The reply appears in this thread.")
                 let w = m.wakeNote
                 HStack(alignment: .firstTextBaseline, spacing: 6) { Dot(w.tone); Para(w.text, w.tone) }.padding(.top, 2)
             } }

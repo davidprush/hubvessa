@@ -105,7 +105,7 @@ final class Said: @unchecked Sendable {
     func until(_ what: String, _ seconds: Double = 8, file: StaticString = #filePath, line: UInt = #line, _ ok: () -> Bool) async throws {
         let end = Date().addingTimeInterval(seconds); while !ok(), Date() < end { try await Task.sleep(for: .milliseconds(20)) }; XCTAssertTrue(ok(), what, file: file, line: line)
     }
-    func block(_ s: String) -> StagedBlock { StagedBlock(paste: TerminalPaste(s)!, origin: TerminalOrigin(message: "m1", thread: "strategist", title: "Strategist", name: "Strategist", sent: 0), language: "Zsh") }
+    func block(_ s: String) -> StagedBlock { StagedBlock(paste: TerminalPaste(s)!, origin: TerminalOrigin(message: "m1", thread: HubNames.key, title: HubNames.bot, name: HubNames.bot, sent: 0), language: "Zsh") }
     func made(_ n: String) -> Bool { FileManager.default.fileExists(atPath: home.appending(path: n).path) }
 
     func testNothingStartsBeforeTheTabIsShownAndNothingStaysAfterwards() async throws {
@@ -185,9 +185,9 @@ final class Said: @unchecked Sendable {
     }
     func testACodeCardGoesToTheTerminalAndBack() async throws {
         let m = try model(); try PolishDemo.fill(hub); await m.refresh(); let x = try XCTUnwrap(m.snap.messages.first { $0.body.contains("Here is the block") })
-        XCTAssertFalse(m.desk.live, "only the app itself starts shells"); m.sendToTerminal(CodeBlock(.zsh, PolishDemo.block + "\n"), from: x); XCTAssertEqual(m.tab, .terminal); let b = try XCTUnwrap(m.desk.session.staged); XCTAssertEqual(b.paste.text, PolishDemo.block); XCTAssertEqual(b.origin.title, "Strategist"); XCTAssertEqual(b.origin.message, x.id); XCTAssertNil(m.desk.session.pty)
+        XCTAssertFalse(m.desk.live, "only the app itself starts shells"); m.sendToTerminal(CodeBlock(.zsh, PolishDemo.block + "\n"), from: x); XCTAssertEqual(m.tab, .terminal); let b = try XCTUnwrap(m.desk.session.staged); XCTAssertEqual(b.paste.text, PolishDemo.block); XCTAssertEqual(b.origin.title, HubNames.bot); XCTAssertEqual(b.origin.message, x.id); XCTAssertNil(m.desk.session.pty)
         m.backToMessage(); XCTAssertEqual(m.tab, .messages); try await until("outlined") { m.focus == x.id }; XCTAssertNotNil(m.desk.session.staged, "still at the prompt")
-        m.open("decisions"); await m.refresh(); m.showTerminal(); m.backToMessage(); try await until("its own conversation") { m.thread == "strategist" && m.focus == x.id }
+        m.open("decisions"); await m.refresh(); m.showTerminal(); m.backToMessage(); try await until("its own conversation") { m.thread == HubNames.key && m.focus == x.id }
         m.desk.session.clearPrompt(); XCTAssertNil(m.desk.session.staged); m.showTerminal(); m.backToMessage(); XCTAssertEqual(m.tab, .terminal, "nothing to go back to")
         m.sendToTerminal(CodeBlock(.zsh, "\n"), from: x); XCTAssertNil(m.desk.session.staged)
     }

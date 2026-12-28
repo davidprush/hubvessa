@@ -35,7 +35,7 @@ struct SkillsStrip: View {
 struct SkillsTab: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        if m.records?.skills.isEmpty != false { Panel("SKILLS", "read-only", fill: true) { Waiting(m: m, title: "No skills on HubMachine yet", text: "Each skill is a folder with a SKILL.md in hub/skills. They appear here as soon as one is there.") } }
+        if m.records?.skills.isEmpty != false { Panel("SKILLS", "read-only", fill: true) { Waiting(m: m, title: "No skills on \(HubNames.machine) yet", text: "Each skill is a folder with a SKILL.md in hub/skills. They appear here as soon as one is there.") } }
         else {
             Halves("skills") {
                 if !m.skillsPick.proposals {

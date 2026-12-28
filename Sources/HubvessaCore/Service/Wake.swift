@@ -1,4 +1,4 @@
-// Whether Strategist is woken when a message is stored. The watcher is a LaunchAgent on HubMachine; this only looks at it.
+// Whether the Coordinator is woken when a message is stored. The watcher is a LaunchAgent on HubMachine; this only looks at it.
 import Foundation
 
 public enum Wake: String, Codable, Sendable {
@@ -30,11 +30,11 @@ public enum Wake: String, Codable, Sendable {
         }
         return .on
     }
-    /// base is the folder that holds bin and store. Without the script there, nothing is asked.
+    /// base is the folder that holds bin and store. Without the bridge or the earlier script there, nothing is asked.
     public static func read(_ base: URL) -> Wake {
-        guard FileManager.default.fileExists(atPath: base.appending(path: script).path) else { return .off }
+        guard FileManager.default.fileExists(atPath: base.appending(path: script).path) || FileManager.default.fileExists(atPath: base.appending(path: WakeConfig.file).path) else { return .off }
         let p = Process(), out = Pipe()
-        p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["print", "gui/\(getuid())/\(label)"]
+        p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["print", "gui/\(getuid())/\(HubServices(base).label(.wake))"]
         p.standardInput = FileHandle.nullDevice; p.standardOutput = out; p.standardError = out
         guard (try? p.run()) != nil else { return .unknown }
         let d = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()

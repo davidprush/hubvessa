@@ -25,6 +25,6 @@ public struct Quote: Codable, Equatable, Sendable {
 }
 extension MessageStore {
     func quote(_ id: String) throws -> Quote? {
-        try sql.query("SELECT side,name,body,(SELECT name FROM attachments WHERE message=m.id ORDER BY place LIMIT 1) FROM messages m WHERE id=?", [.text(id)]) { Quote(id: id, from: Side(rawValue: $0.text(0)) ?? .owner, name: $0.text(1), text: Quote.line($0.text(2), file: $0.textOrNil(3))) }.first
+        try sql.query("SELECT side,name,body,(SELECT name FROM attachments WHERE message=m.id ORDER BY place LIMIT 1) FROM messages m WHERE id=?", [.text(id)]) { Quote(id: id, from: Side(stored: $0.text(0)), name: $0.text(1), text: Quote.line($0.text(2), file: $0.textOrNil(3))) }.first
     }
 }

@@ -147,7 +147,7 @@ import Vision
             XCTAssertTrue(words.contains("Keep the hub on an APFS disk."), "\(theme) proposal: the error banner is cut: \(words)")
             XCTAssertTrue(words.contains("Dismiss"), "\(theme) proposal: Dismiss is missing")
             XCTAssertFalse(words.contains("rejected, nothing…") || words.contains("rejected, nothing..."), "\(theme) proposal: the rejection label ends in an ellipsis")
-            for label in ["waiting for you", "Add a line", "Change a line", "Strategist"] {
+            for label in ["waiting for you", "Add a line", "Change a line", HubNames.bot] {
                 XCTAssertTrue(words.contains(label), "\(theme) proposal: \(label) is cut or missing: \(words)")
             }
             // The File column of the proposals table: the name in the table, not the side list or the error banner.

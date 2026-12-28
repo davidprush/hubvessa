@@ -1,6 +1,19 @@
 # Changelog
 
-This is the public edition. It is the same app as the private 1.2.0, with the machine and assistant names replaced by HubMachine and Strategist.
+## 2.0.0, your own hub
+
+- First start: Hubvessa asks where your hub should be and builds it on this Mac or another one, with the helper, the folders, the rules and guides, and a check of everything.
+- Settings, Hub & Bots: the hub and its health, the bots with their roles and one Coordinator, the ways in, and moving the hub.
+- Ways in: the hub connector gives a bot 18 tools for hub work and no shell, with a key of its own, on this Mac and its Tailscale address only. The full shell is a separate switch, off on a new hub. An upgraded hub keeps the shell it had.
+- Move hub: every file is compared by SHA-256 before the new Mac takes over, the old hub stays read-only for 14, 30 or 90 days, and a cut connection leaves exactly one hub in use.
+- Messages: bots with role badges beside the conversations, question cards, `@` for bots and `/` for skills.
+- Projects: a new tab with goals, checks and proof, corrections, the weekly review, and skills and scripts. Twelve habits can be turned on; all are off at first.
+- Wake: a message that holds only files wakes the Coordinator too. A failed delivery is tried again under the same number.
+- hubvessactl 2.0.0: setup, check, guard, bots, wake, connector, shell, ask, project, correction, routine, script, review, remove-retired and `--self-check`. A copy of the message store is kept before two tables are added.
+- Roadmap and Today read Markdown that is written a little differently. The form in the guide still means exactly the same. In Today, long rows no longer overlap.
+- Rules: soaks take 24 hours. On an upgraded hub, Hub & Bots offers to change a rule that says 72, and keeps the earlier file.
+- Fourteen tabs fit a window of 1200 by 700, where the header now has the same margins as in a larger window.
+- Themes, type and every other tab look as they did in 1.2.0.
 
 ## 1.2.0, signs, ligatures and sessions
 

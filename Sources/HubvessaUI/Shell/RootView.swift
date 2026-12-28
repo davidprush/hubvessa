@@ -13,12 +13,12 @@ public struct RootView: View {
             VStack(spacing: 0) { TitleBar(m: m, lights: lights); Header(m: m) }.background { if p.native { Backing(surface: .bar) } }
             HStack(spacing: 0) {
                 if m.tab.works {
-                    Group { switch m.tab { case .messages: MessagesSide(m: m); case .terminal: TerminalSide(m: m); case .roadmap: RoadmapSide(m: m); case .today: TodaySide(m: m); case .history: HistorySide(m: m); case .files: FilesSide(m: m); case .telemetry: TelemetrySide(m: m); case .rules: RulesSide(m: m); case .skills: SkillsSide(m: m); case .view3D: View3DSide(m: m); case .graph: GraphSide(m: m); case .planning: PlanningSide(m: m); default: SettingsSide(m: m) } }.padding(.horizontal, 12).padding(.vertical, 11).frame(width: 249).frame(maxHeight: .infinity, alignment: .top).background(Backing(surface: .side))
+                    Group { switch m.tab { case .messages: MessagesSide(m: m); case .terminal: TerminalSide(m: m); case .roadmap: RoadmapSide(m: m); case .today: TodaySide(m: m); case .history: HistorySide(m: m); case .files: FilesSide(m: m); case .telemetry: TelemetrySide(m: m); case .rules: RulesSide(m: m); case .skills: SkillsSide(m: m); case .view3D: View3DSide(m: m); case .graph: GraphSide(m: m); case .planning: PlanningSide(m: m); case .projects: ProjectsSide(m: m); default: SettingsSide(m: m) } }.padding(.horizontal, 12).padding(.vertical, 11).frame(width: 249).frame(maxHeight: .infinity, alignment: .top).background(Backing(surface: .side))
                     p.bd.frame(width: p.hair)
                 }
                 VStack(spacing: 0) {
-                    if m.tab.works { HStack(spacing: 9) { switch m.tab { case .messages: MessagesStrip(m: m); case .terminal: TerminalStrip(m: m); case .roadmap: RoadmapStrip(m: m); case .today: TodayStrip(m: m); case .history: HistoryStrip(m: m); case .files: FilesStrip(m: m); case .telemetry: TelemetryStrip(m: m); case .rules: RulesStrip(m: m); case .skills: SkillsStrip(m: m); case .view3D: View3DStrip(m: m); case .graph: GraphStrip(m: m); case .planning: PlanningStrip(m: m); default: SettingsStrip(m: m) } }.padding(.horizontal, 13).frame(height: 41); p.bd.frame(height: p.hair) }
-                    Group { switch m.tab { case .messages: MessagesTab(m: m); case .terminal: TerminalTab(m: m); case .settings: SettingsTab(m: m); case .roadmap: RoadmapTab(m: m); case .today: TodayTab(m: m); case .history: HistoryTab(m: m); case .files: FilesTab(m: m); case .telemetry: TelemetryTab(m: m); case .rules: RulesTab(m: m); case .skills: SkillsTab(m: m); case .view3D: View3DTab(m: m); case .graph: GraphTab(m: m); case .planning: PlanningTab(m: m); default: LaterTab(tab: m.tab) } }
+                    if m.tab.works { HStack(spacing: 9) { switch m.tab { case .messages: MessagesStrip(m: m); case .terminal: TerminalStrip(m: m); case .roadmap: RoadmapStrip(m: m); case .today: TodayStrip(m: m); case .history: HistoryStrip(m: m); case .files: FilesStrip(m: m); case .telemetry: TelemetryStrip(m: m); case .rules: RulesStrip(m: m); case .skills: SkillsStrip(m: m); case .view3D: View3DStrip(m: m); case .graph: GraphStrip(m: m); case .planning: PlanningStrip(m: m); case .projects: ProjectsStrip(m: m); default: SettingsStrip(m: m) } }.padding(.horizontal, 13).frame(height: 41); p.bd.frame(height: p.hair) }
+                    Group { switch m.tab { case .messages: MessagesTab(m: m); case .terminal: TerminalTab(m: m); case .settings: SettingsTab(m: m); case .roadmap: RoadmapTab(m: m); case .today: TodayTab(m: m); case .history: HistoryTab(m: m); case .files: FilesTab(m: m); case .telemetry: TelemetryTab(m: m); case .rules: RulesTab(m: m); case .skills: SkillsTab(m: m); case .view3D: View3DTab(m: m); case .graph: GraphTab(m: m); case .planning: PlanningTab(m: m); case .projects: ProjectsTab(m: m) } }
                         .padding(.horizontal, 13).padding(.vertical, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -27,6 +27,7 @@ public struct RootView: View {
         .background(Backing(surface: .window)).background(WindowLook(dark: p.dark))
         .overlay { if let b = m.lightbox { LightboxView(m: m, box: b) } }
         .overlay { if m.switcher != nil { SwitcherView(m: m) } }
+        .overlay { if m.welcome != nil { WelcomeView(m: m) } }
         .overlay { if let d = m.dialog { DialogView(m: m, d: d) } }
         .environment(\.pal, p).foregroundStyle(p.tx).tint(p.ac).environment(\.colorScheme, p.dark ? .dark : .light).environment(\.awake, lights)
     }
@@ -70,23 +71,23 @@ struct Header: View {
     var body: some View {
         HStack(spacing: 11) {
             Mark()
-            VStack(alignment: .leading, spacing: 0) { Text("Hubvessa").font(.ui(20, .bold)).kerning(-0.4); Note("messages by HubMachine", .muted, size: 10.5) }.fixedSize()
+            VStack(alignment: .leading, spacing: 0) { Text("Hubvessa").font(.ui(20, .bold)).kerning(-0.4); Note("messages by \(HubNames.machine)", .muted, size: 10.5) }.fixedSize()
             Spacer(minLength: 4)
-            ViewThatFits(in: .horizontal) { tabs(12.5, 14); tabs(11.5, 9); tabs(10.5, 7) }
+            ViewThatFits(in: .horizontal) { tabs(12.5, 14); tabs(12.5, 9, 7); tabs(11.5, 9); tabs(11.5, 6, 6); tabs(10.5, 7, 6); tabs(10.5, 4, 4); tabs(10, 2, 2.5) }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 3) {
-                HStack(spacing: 7) { Dot(m.online ? .good : m.link == .looking ? .warn : .bad); Note("HUBMACHINE · \(state.uppercased())", size: 11) }
+                HStack(spacing: 7) { Dot(m.online ? .good : m.link == .looking ? .warn : .bad); Note("\(HubNames.machine.uppercased()) · \(state.uppercased())", size: 11) }
                 Note("THIS MAC · \(String(m.mac.uppercased().prefix(18)))", size: 11)
             }.fixedSize()
         }.padding(.horizontal, 16).frame(height: 55).overlay(alignment: .bottom) { p.bd.frame(height: p.hair).offset(y: 1) }.padding(.bottom, 1)
     }
     var state: String { switch m.link { case .online: "hub online"; case .looking: "connecting"; case .offline: "not connected" } }
-    func tabs(_ size: CGFloat, _ gap: CGFloat) -> some View {
-        HStack(spacing: p.native ? 4 : gap) { ForEach(Tab.allCases, id: \.self) { t in
+    func tabs(_ size: CGFloat, _ gap: CGFloat, _ pad: CGFloat = 9) -> some View {
+        HStack(spacing: p.native ? (pad < 6 ? 1 : 4) : gap) { ForEach(Tab.allCases, id: \.self) { t in
             let on = t == m.tab
             Button { m.tab = t } label: {
                 if p.native {
-                    Text(t.title).font(.ui(size, on ? .semibold : .medium)).foregroundStyle(on ? .white : p.t2).fixedSize().padding(.horizontal, 9).padding(.vertical, 5).background { if on { RoundedRectangle(cornerRadius: 7).fill(p.ac) } }.opacity(t.works || on ? 1 : 0.5).contentShape(Rectangle())
+                    Text(t.title).font(.ui(size, on ? .semibold : .medium)).foregroundStyle(on ? .white : p.t2).fixedSize().padding(.horizontal, pad).padding(.vertical, 5).background { if on { RoundedRectangle(cornerRadius: 7).fill(p.ac) } }.opacity(t.works || on ? 1 : 0.5).contentShape(Rectangle())
                 } else { Text(t.title.uppercased()).font(p.label(size, .semibold)).kerning(0.3).foregroundStyle(on ? p.ac : p.t2).fixedSize().padding(.horizontal, 2).padding(.vertical, 8)
                     .overlay(alignment: .bottom) { if on { p.ac.frame(height: 3) } }.opacity(t.works || on ? 1 : 0.5).contentShape(Rectangle()) }
             }.buttonStyle(.plain).help(t.works ? t.title : "\(t.title) comes in a later stage").accessibilityLabel(t.works ? t.title : "\(t.title), later stage").accessibilityAddTraits(on ? .isSelected : [])
@@ -98,7 +99,7 @@ struct StatusBar: View {
     @ObservedObject var m: AppModel
     var body: some View {
         HStack(spacing: 16) {
-            item("HUB", m.online ? "online" : m.link == .looking ? "connecting" : "not connected"); item("LINK", m.prefs.way == .local ? "local network" : "SSH"); item("UNREAD", "\(m.unread)"); if !m.outbox.items.isEmpty { item("QUEUED", "\(m.outbox.items.count)") }; if m.tab == .planning { item("ACCESS", "writes wait for your approval") } else if m.tab.reads { item("ACCESS", "read-only") }; item("MODELS ON HUBMACHINE", "none")
+            item("HUB", m.online ? "online" : m.link == .looking ? "connecting" : "not connected"); item("LINK", m.prefs.way == .mac ? "this Mac" : m.prefs.way == .local ? "local network" : "SSH"); item("UNREAD", "\(m.unread)"); if !m.outbox.items.isEmpty { item("QUEUED", "\(m.outbox.items.count)") }; if m.tab == .planning { item("ACCESS", "writes wait for your approval") } else if m.tab == .projects { item("ACCESS", "you agree and finish") } else if m.tab.reads { item("ACCESS", "read-only") }; item("MODELS ON \(HubNames.machine.uppercased())", "none")
             if let s = m.said { Text(s).font(p.label(11.5)).foregroundStyle(p.gn).lineLimit(1).truncationMode(.middle) }
             Spacer(minLength: 0)
             item("THEME", m.themeName)

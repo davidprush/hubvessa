@@ -20,7 +20,7 @@ extension AppModel {
 struct TodaySide: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("The checklist is kept on HubMachine, so it is the same on every desk Mac. It is read-only here.") {
+        SideList("The checklist is kept on \(HubNames.machine), so it is the same on every desk Mac. It is read-only here.") {
             Head("DAYS")
             ForEach(m.week, id: \.self) { d in
                 let x = m.days.first { $0.date == d }
@@ -28,7 +28,7 @@ struct TodaySide: View {
             }
             Head("LISTS")
             let w = m.days.filter { m.week.contains($0.date) }
-            ForEach(Array([("Whole day", m.day?.items.count ?? 0), ("Still open", (m.day?.items.count ?? 0) - (m.day?.done ?? 0)), ("This week", w.reduce(0) { $0 + $1.items.count }), ("Waiting on me", m.day?.decisions.count ?? 0), ("Waiting on Strategist", m.day?.waiting.count ?? 0)].enumerated()), id: \.offset) { i, x in
+            ForEach(Array([("Whole day", m.day?.items.count ?? 0), ("Still open", (m.day?.items.count ?? 0) - (m.day?.done ?? 0)), ("This week", w.reduce(0) { $0 + $1.items.count }), ("Waiting on me", m.day?.decisions.count ?? 0), ("Waiting on \(HubNames.bot)", m.day?.waiting.count ?? 0)].enumerated()), id: \.offset) { i, x in
                 SideRow(lit: m.todayPick.list == i) { m.todayPick.list = i } _: { Name(x.0); Spacer(minLength: 4); Note("\(x.1)") }
             }
         }
@@ -48,11 +48,11 @@ struct TodayTab: View {
     @Environment(\.pal) private var p
     @ObservedObject var m: AppModel
     var body: some View {
-        if m.records == nil || m.days.isEmpty { Panel("TODAY", "read-only", fill: true) { Waiting(m: m, title: "No daily plan on HubMachine yet", text: "Strategist keeps one file a day in hub/plans/daily. It appears here as soon as one is there.") } }
+        if m.records == nil || m.days.isEmpty { Panel("TODAY", "read-only", fill: true) { Waiting(m: m, title: "No daily plan on \(HubNames.machine) yet", text: "\(HubNames.bot) keeps one file a day in hub/plans/daily. It appears here as soon as one is there.") } }
         else if m.todayPick.week { WeekCard(m: m, tall: true) }
         else {
             Halves("today", 0.46) {
-                Panel(title, m.day == nil ? "" : "checklist", fill: true) {
+                Panel(title, m.day.map { d in "checklist" + (d.unread.map { " · \($0.count) heading\($0.count == 1 ? "" : "s") not shown" } ?? "") } ?? "", fill: true) {
                     if let l = lines, !l.isEmpty { ScrollView { VStack(spacing: 0) { ForEach(l.indices, id: \.self) { Line(item: l[$0].0, box: l[$0].1) } } } }
                     else { Vacant(m.day == nil ? "No plan for \(When.weekday(m.dayDate))" : "Nothing in this list", m.day == nil ? "Choose another day on the left." : "Choose another list on the left.") }
                 }
@@ -60,7 +60,7 @@ struct TodayTab: View {
             } right: {
                 WeekCard(m: m, tall: false)
                 Panel("DECISIONS WAITING ON YOU", "\(m.day?.decisions.count ?? 0)") { ForEach((m.day?.decisions ?? []).prefix(3), id: \.self) { t in HStack(spacing: 7) { Dot(.warn); Text(t).font(.ui(12)).foregroundStyle(p.t2).lineLimit(1).help(t) } }; if m.day?.decisions.isEmpty != false { Para("None.") } }
-                Panel("DAILY NOTE", "from Strategist") { Para(m.day?.note.or("No note for this day.") ?? "No note for this day.").lineLimit(3) }
+                Panel("DAILY NOTE", "from \(HubNames.bot)") { Para(m.day?.note.or("No note for this day.") ?? "No note for this day.").lineLimit(3) }
                 Panel("LOG", When.weekday(m.dayDate), fill: true) { Bullets(m.day?.log ?? [], .cyan, empty: "Nothing logged.") }
             }
         }
@@ -84,7 +84,7 @@ struct TodayTab: View {
         var body: some View {
             HStack(spacing: 9) {
                 if box { RoundedRectangle(cornerRadius: p.native ? 3.5 : 0).strokeBorder(item.done ? p.ac : p.t2, lineWidth: 1.3).background(RoundedRectangle(cornerRadius: p.native ? 3.5 : 0).fill(item.done ? p.ac.opacity(p.native ? 1 : 0) : .clear)).frame(width: 13, height: 13).overlay { if item.done { if p.native { Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.white) } else { p.ac.frame(width: 7, height: 7) } } } } else { Dot(.warn) }
-                Text(item.text).font(.ui(13)).strikethrough(item.done).foregroundStyle(item.done ? p.mu : p.tx).lineLimit(1).help(item.text); Spacer(minLength: 8); Note(item.note).fixedSize()
+                Text(item.text).font(.ui(13)).strikethrough(item.done).foregroundStyle(item.done ? p.mu : p.tx).lineLimit(1).layoutPriority(1).help(item.text); Spacer(minLength: 8); Note(item.note).truncationMode(.middle).layoutPriority(-1).help(item.note)
             }.frame(height: 28).overlay(alignment: .bottom) { p.faint.frame(height: p.hair) }.accessibilityElement(children: .ignore).accessibilityLabel(item.text).accessibilityValue(box ? item.done ? "done" : "open" : "")
         }
     }

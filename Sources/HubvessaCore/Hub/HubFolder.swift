@@ -48,7 +48,7 @@ public struct HubFolder: Sendable {
         if let f = parts.first, let s = (known ?? sources).folders.first(where: { $0.name == f }) { top = Sources.url(s.path); rest = rest.dropFirst() }
         let u = rest.reduce(top) { $0.appending(path: $1) }
         func real(_ u: URL) -> String? { realpath(u.path, nil).map { p in defer { free(p) }; return String(cString: p) } }
-        guard let r = real(u) else { throw HubError("\(parts.last ?? "The hub folder") is not on HubMachine.") }
+        guard let r = real(u) else { throw HubError("\(parts.last ?? "The hub folder") is not on \(HubNames.machine).") }
         guard let t = real(top), r == t || r.hasPrefix(t == "/" ? t : t + "/") else { throw no }
         // A link inside the folder may not lead to a private file either.
         guard !r.dropFirst(t.count).split(separator: "/").contains(where: { Self.isPrivate(String($0)) }) else { throw no }
@@ -80,13 +80,13 @@ public struct HubFolder: Sendable {
     public func look(_ path: String) throws -> FileLook {
         let u = try place(path)
         guard let f = Self.facts(u), f.file else { throw HubError("\(u.lastPathComponent) is not a file.") }
-        guard let sum = Sums.of(u, f.size, f.changed) else { throw HubError("\(u.lastPathComponent) can't be read on HubMachine.") }
+        guard let sum = Sums.of(u, f.size, f.changed) else { throw HubError("\(u.lastPathComponent) can't be read on \(HubNames.machine).") }
         let head = try piece(path, offset: 0, length: 48 << 10), plain = !head.contains(0) && u.pathExtension.lowercased() != "pdf"
         return FileLook(file: HubFile(path: path, name: u.lastPathComponent, size: f.size, changed: f.changed, sha256: sum), text: plain ? String(decoding: head, as: UTF8.self) : nil, cut: f.size > head.count)
     }
     public func piece(_ path: String, offset: Int, length: Int) throws -> Data {
         let u = try place(path), fd = open(u.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
-        guard fd >= 0 else { throw HubError("\(u.lastPathComponent) can't be read on HubMachine.") }
+        guard fd >= 0 else { throw HubError("\(u.lastPathComponent) can't be read on \(HubNames.machine).") }
         let h = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         guard Self.facts(u)?.file == true else { throw HubError("\(u.lastPathComponent) is not a file.") }
         try h.seek(toOffset: UInt64(max(0, offset)))

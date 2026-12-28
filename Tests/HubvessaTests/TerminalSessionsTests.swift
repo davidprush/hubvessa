@@ -6,9 +6,9 @@ import SwiftUI
 
 final class TerminalListTests: Scratch {
     func testAddRenameAndRemove() throws {
-        var l = TerminalList(); XCTAssertEqual(l.all.map(\.name), ["Local zsh", "HubMachine SSH"]); XCTAssertTrue(l.all.allSatisfy(\.isBuiltIn))
+        var l = TerminalList(); XCTAssertEqual(l.all.map(\.name), ["Local zsh", "\(HubNames.machine) SSH"]); XCTAssertTrue(l.all.allSatisfy(\.isBuiltIn))
         let a = try l.add(.local), b = try l.add(.local, name: "  Garden\tlogs \n"), c = try l.add(.remote), d = try l.add(.remote, host: "demo.local", account: "gardener"), e = try l.add(.remote, name: "Shed", host: "sam@shed.local")
-        XCTAssertEqual([a, b, c, d, e].map(\.name), ["Local zsh 2", "Garden logs", "HubMachine SSH 2", "demo.local", "Shed"]); XCTAssertEqual([e.host, e.account], ["shed.local", "sam"]); XCTAssertEqual(try l.add(.remote, host: "demo.local").name, "demo.local 2"); XCTAssertEqual(Set(l.all.map(\.id)).count, 8)
+        XCTAssertEqual([a, b, c, d, e].map(\.name), ["Local zsh 2", "Garden logs", "\(HubNames.machine) SSH 2", "demo.local", "Shed"]); XCTAssertEqual([e.host, e.account], ["shed.local", "sam"]); XCTAssertEqual(try l.add(.remote, host: "demo.local").name, "demo.local 2"); XCTAssertEqual(Set(l.all.map(\.id)).count, 8)
         try l.rename(a.id, "  Tests "); XCTAssertEqual(l[a.id]?.name, "Tests"); try l.rename(.local, " Main "); XCTAssertEqual(l[.local]?.name, "Main"); XCTAssertTrue(l[.local]!.isBuiltIn)
         for bad in ["", "   ", "\n\t ", "\u{200b}"] { XCTAssertThrowsError(try l.rename(a.id, bad)); XCTAssertThrowsError(try l.rename(.remote, bad)) }; XCTAssertEqual(l[a.id]?.name, "Tests"); try l.rename(a.id, String(repeating: "x", count: 90)); XCTAssertEqual(l[a.id]?.name.count, TerminalList.longest)
         try l.remove(b.id); XCTAssertNil(l[b.id]); XCTAssertThrowsError(try l.remove(b.id)); XCTAssertThrowsError(try l.rename(b.id, "x"))
@@ -57,7 +57,7 @@ final class TerminalListTests: Scratch {
     func testTheBuiltInSessionsCanNotBeDeletedFromAnywhere() async throws {
         let m = try ready(); defer { m.finish() }; m.desk.session.fit(80, 24); try await until("a prompt") { m.desk.session.state == .prompt }; let pid = try XCTUnwrap(m.desk.session.pty).pid; try m.desk.rename(.local, "Main")
         for id in [TerminalInfo.ID.local, .remote] { XCTAssertThrowsError(try m.desk.remove(id)); m.deleteSession(id); XCTAssertNil(m.dialog); XCTAssertNotNil(m.said); XCTAssertNotNil(m.desk.sessions[id]) }
-        m.desk.session.type("sleep 60\r"); try await until("runs") { m.desk.session.state == .running }; m.deleteSession(.local); XCTAssertNil(m.dialog); XCTAssertEqual(m.desk.chosen, .local); XCTAssertEqual(kill(pid, 0), 0, "its shell was not touched"); XCTAssertEqual(try model().desk.list.all.map(\.name), ["Main", "HubMachine SSH"])
+        m.desk.session.type("sleep 60\r"); try await until("runs") { m.desk.session.state == .running }; m.deleteSession(.local); XCTAssertNil(m.dialog); XCTAssertEqual(m.desk.chosen, .local); XCTAssertEqual(kill(pid, 0), 0, "its shell was not touched"); XCTAssertEqual(try model().desk.list.all.map(\.name), ["Main", "\(HubNames.machine) SSH"])
     }
     func testABlockGoesAlongWhenItsSessionIsDeleted() async throws {
         let m = try ready(); defer { m.finish() }; m.addLocalSession(); let id = m.desk.chosen; m.desk.session.stage(StagedBlock(paste: TerminalPaste("touch one")!, origin: TerminalOrigin(message: "m1", thread: "t", title: "T", name: "N", sent: 0), language: "Zsh")); m.deleteSession(id); XCTAssertEqual(m.desk.session.staged?.paste.text, "touch one")
@@ -116,7 +116,7 @@ extension WindowTests {
     func testSessionsByHand() async throws {
         let m = try await terminal(), h = folder.appending(path: "home"); m.desk.launch = { _ in try TerminalSessionTests.shell(h) }; m.desk.live = true; defer { m.desk.close() }; m.showTerminal(); let (win, v) = try await opened(m, Self.sizes[0].1); defer { win.orderOut(nil); win.contentView = nil }; listen(true); defer { listen(false) }; try await settle(v, 12)
         func has(_ s: String) -> Bool { spoken(v).contains { $0.0 == s } }
-        XCTAssertTrue(has("Local zsh can't be deleted")); XCTAssertTrue(has("HubMachine SSH can't be deleted")); XCTAssertFalse(has("Delete Local zsh")); XCTAssertFalse(has("Delete HubMachine SSH")); XCTAssertTrue(has("Rename Local zsh"))
+        XCTAssertTrue(has("Local zsh can't be deleted")); XCTAssertTrue(has("\(HubNames.machine) SSH can't be deleted")); XCTAssertFalse(has("Delete Local zsh")); XCTAssertFalse(has("Delete \(HubNames.machine) SSH")); XCTAssertTrue(has("Rename Local zsh"))
         try press("+ Local", in: v); try await until("added", v) { m.desk.list.all.count == 3 && m.desk.session.state == .prompt && win.firstResponder is TerminalView }; try await settle(v); let id = m.desk.chosen; XCTAssertTrue(has("Delete Local zsh 2"))
         try press("Rename Local zsh 2", in: v); try await until("the field has the keyboard", v) { win.firstResponder is NSText }; let e = try XCTUnwrap(win.firstResponder as? NSText); e.selectAll(nil); for c in "Logs" { pressed(win, 0, String(c)) }; try await until("typed", v) { m.desk.newName == "Logs" }; pressed(win, 36, "\r"); try await until("kept", v) { m.desk.name(id) == "Logs" && m.desk.renaming == nil }; try await until("back in the terminal", v) { win.firstResponder is TerminalView }
         try await settle(v); try press("Rename Logs", in: v); try await until("again", v) { win.firstResponder is NSText }; pressed(win, 0, "x"); pressed(win, 53, "\u{1b}"); try await until("Esc leaves it", v) { m.desk.renaming == nil }; XCTAssertEqual(m.desk.name(id), "Logs"); try await until("and gives the keyboard back", v) { win.firstResponder is TerminalView }

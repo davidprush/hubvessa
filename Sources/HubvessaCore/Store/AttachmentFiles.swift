@@ -12,7 +12,8 @@ extension MessageStore {
             let f = try part(id), fm = FileManager.default
             if let done = try attachment(id) { guard sha256 == nil || done.sha256 == sha256 else { throw HubError("A different file already uses this attachment id.") }; return done }
             guard offset + data.count <= Self.fileLimit else { throw HubError("\(name) is larger than 100 MB.") }
-            if offset == 0 { guard fm.createFile(atPath: f.path, contents: nil, attributes: [.posixPermissions: 0o600]) else { throw HubError("HubMachine could not write the attachment.") } }
+            try sql.mayWrite()
+            if offset == 0 { guard fm.createFile(atPath: f.path, contents: nil, attributes: [.posixPermissions: 0o600]) else { throw HubError("\(HubNames.machine) could not write the attachment.") } }
             let h = try FileHandle(forWritingTo: f); defer { try? h.close() }
             guard try h.seekToEnd() == UInt64(offset) else { throw HubError("Part of \(name) went missing on the way. Send it again.") }
             try h.write(contentsOf: data)
@@ -23,7 +24,7 @@ extension MessageStore {
             try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             if fm.fileExists(atPath: to.path) { try fm.removeItem(at: to) }
             try fm.moveItem(at: f, to: to)
-            try sql.run("INSERT INTO attachments(id,name,size,sha256,added) VALUES(?,?,?,?,?)", [.text(id), .text(a.name), .int(a.size), .text(sha256), .real(now())])
+            try sql.together { try sql.run("INSERT INTO attachments(id,name,size,sha256,added) VALUES(?,?,?,?,?)", [.text(id), .text(a.name), .int(a.size), .text(sha256), .real(now())]) }
             return a
         }
     }
@@ -46,7 +47,7 @@ extension MessageStore {
     public func path(_ a: Attachment) -> URL { folder.appending(path: "attachments/\(a.id)/\(a.name)") }
     public func piece(_ id: String, offset: Int, length: Int) throws -> Data {
         guard let a = try attachment(id) else { throw HubError("That attachment is not in the store.") }
-        guard let h = try? FileHandle(forReadingFrom: path(a)) else { throw HubError("\(a.name) is missing from HubMachine's store.") }
+        guard let h = try? FileHandle(forReadingFrom: path(a)) else { throw HubError("\(a.name) is missing from \(HubNames.machine)'s store.") }
         defer { try? h.close() }
         try h.seek(toOffset: UInt64(max(0, offset)))
         return try h.read(upToCount: min(max(1, length), 1 << 20)) ?? Data()

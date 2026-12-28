@@ -1,5 +1,6 @@
 // SHA-256 for attachments, read in pieces so large files stay out of memory.
 import Foundation
+extension String { public func or(_ t: String) -> String { isEmpty ? t : self } }
 import CryptoKit
 
 public enum Checksum {

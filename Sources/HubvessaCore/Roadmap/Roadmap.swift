@@ -8,22 +8,48 @@ public struct Stage: Codable, Equatable, Identifiable, Sendable {
 public struct Project: Codable, Equatable, Identifiable, Sendable { public var name, state, changed, next: String; public var id: String { name } }
 public struct Roadmap: Codable, Equatable, Identifiable, Sendable {
     public var version, title, path: String, changed: Double, stages: [Stage] = [], projects: [Project] = [], notes: [String] = []
+    /// Headings of the file that are not shown. Left out when there are none.
+    public var unread: [String]?
     public var id: String { path }
 
     static func read(_ h: HubFolder) -> [Roadmap] {
         let files = ((try? h.list("roadmap"))?.files ?? []).filter { $0.name.lowercased().contains("roadmap") && $0.name.hasSuffix(".md") }
         let all = files.compactMap { f in f.name.firstMatch(of: /(\d+(?:\.\d+)+)/).map { (f, String($0.1)) } }.sorted { $0.1.compare($1.1, options: .numeric) == .orderedDescending }
-        return all.prefix(20).compactMap { f, v in
+        // A roadmap without a number in its name is read only when no numbered one is there.
+        let read = all.isEmpty ? files.map { ($0, "") } : all
+        return read.prefix(20).compactMap { f, n in
             guard let t = h.text(f.path) else { return nil }
-            let s = Sheet(t); var r = Roadmap(version: v, title: s.title, path: f.path, changed: f.changed)
-            r.stages = s.under("Stages").map { p in
+            let s = Sheet(t), v = n.isEmpty ? s.head["version"] ?? s.title.firstMatch(of: /\d+(?:\.\d+)+/).map { String($0.0) } ?? "current" : n; var r = Roadmap(version: v, title: s.title, path: f.path, changed: f.changed)
+            r.fill(s); return r
+        }
+    }
+    mutating func fill(_ s: Sheet) {
+        stages = s.under("Stages").map { p in
                 let n = p.title.split(separator: "·", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
                 func v(_ k: String) -> String { p.value(k) ?? "" }
                 return Stage(label: n.count == 2 ? n[0] : "", title: n.last ?? p.title, status: v("Status"), summary: v("Summary"), depends: v("Depends on"), changes: v("Changes data"), models: v("Models needed"), done: v("Done when"), points: p.bullets)
             }
-            r.projects = (s.part("Projects")?.rows ?? []).map { Project(name: $0.at(0), state: $0.at(1), changed: $0.at(2), next: $0.at(3)) }
-            r.notes = s.part("Notes")?.bullets ?? []
-            return r
+        var used = Set([s.place("Stages"), s.place("Projects"), s.place("Notes")].compactMap { $0 })
+        if stages.isEmpty { for (names, status) in Self.groups { for i in s.places(names) where !used.contains(i) { used.insert(i); stages += Self.stages(s, i, status) } }; var seen = Set<String>(); stages = stages.filter { seen.insert($0.id).inserted } }
+        if let p = s.part("Projects") {
+            let at = Self.columns.indices.map { p.column($0, Self.columns) }
+            projects = p.rows.map { r in let v = at.map { $0.map(r.at) ?? "" }; return Project(name: v[0], state: v[1], changed: v[2], next: v[3]) }
+        }
+        notes = s.part("Notes")?.items ?? []; unread = s.unread(used)
+    }
+    private static let columns = [["project", "name"], ["state", "status"], ["last change", "changed", "updated", "last updated"], ["next step", "next", "next steps"]]
+    /// Other names a roadmap may use for its stages, and what each says about them. What is under way comes first.
+    private static let groups = [(["in progress", "active workstreams"], "in progress"), (["later", "parked", "backlog"], "later"), (["completed", "done", "shipped"], "done")]
+    private static func stages(_ s: Sheet, _ i: Int, _ status: String) -> [Stage] {
+        func made(_ t: String, _ summary: String = "", _ p: Sheet.Part? = nil) -> Stage {
+            func v(_ k: String) -> String { p?.value(k) ?? "" }
+            return Stage(label: "", title: t.replacingOccurrences(of: "**", with: ""), status: v("Status").isEmpty ? status : v("Status"), summary: v("Summary").isEmpty ? summary : v("Summary"), depends: v("Depends on"), changes: v("Changes data"), models: v("Models needed"), done: v("Done when"), points: p?.items ?? [])
+        }
+        let inner = s.within(i); if !inner.isEmpty { return inner.map { made($0.title, $0.text, $0) } }
+        let p = s.parts[i]; if !p.rows.isEmpty { return p.rows.map { made($0.at(0), $0.dropFirst().filter { !$0.isEmpty }.joined(separator: " · ")) } }
+        return p.items.map { b in
+            let t = b.replacing(/^\[[ xX]\]\s*/, with: ""), cut = [": ", " — ", " – ", " · "].compactMap { t.range(of: $0) }.min { $0.lowerBound < $1.lowerBound }
+            return cut.map { made(String(t[..<$0.lowerBound]), String(t[$0.upperBound...])) } ?? made(t)
         }
     }
 }

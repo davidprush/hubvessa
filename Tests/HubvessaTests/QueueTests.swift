@@ -5,7 +5,7 @@ import SwiftUI
 @testable import HubvessaUI
 
 @MainActor final class QueueTests: ModelCase {
-    func bodies() throws -> [String] { try hub.snapshot(for: .owner, thread: "strategist").messages.map(\.body) }
+    func bodies() throws -> [String] { try hub.snapshot(for: .owner, thread: HubNames.key).messages.map(\.body) }
     func write(_ m: AppModel, _ t: String) async { m.typed = t; await m.deliver() }
 
     func testMessagesWaitOnDiskAndGoOutInOrder() async throws {
@@ -32,7 +32,7 @@ import SwiftUI
     }
     func testQueuedFilesAreKeptUntilTheyAreSent() async throws {
         let m = try model(); await m.refresh(); let f = folder.appending(path: "note.md"); try Data("as it was".utf8).write(to: f); link.on = false; m.typed = "With a file"; m.attach([f]); await m.deliver(); try Data("changed later".utf8).write(to: f); try FileManager.default.removeItem(at: f)
-        XCTAssertEqual(m.shown.last?.files.map(\.size), [9]); let later = try model(); link.on = true; await later.refresh(); let a = try XCTUnwrap(try hub.snapshot(for: .owner, thread: "strategist").messages.last?.files.first); XCTAssertEqual(try Data(contentsOf: hub.path(a)), Data("as it was".utf8)); XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: later.outboxFiles.folder.path), [])
+        XCTAssertEqual(m.shown.last?.files.map(\.size), [9]); let later = try model(); link.on = true; await later.refresh(); let a = try XCTUnwrap(try hub.snapshot(for: .owner, thread: HubNames.key).messages.last?.files.first); XCTAssertEqual(try Data(contentsOf: hub.path(a)), Data("as it was".utf8)); XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: later.outboxFiles.folder.path), [])
     }
     func testAMissingFileIsNotQueued() async throws { let m = try model(); link.on = false; await m.refresh(); m.typed = "With file"; m.attach([folder.appending(path: "gone.txt")]); await m.deliver(); XCTAssertEqual(m.outbox.items, []); XCTAssertEqual(m.typed, "With file"); XCTAssertTrue(m.problem!.contains("no longer where it was")) }
     func testAQueueThatCannotBeReadIsPutAside() throws { let a = folder.appending(path: "app"); try FileManager.default.createDirectory(at: a, withIntermediateDirectories: true); try Data("{broken".utf8).write(to: a.appending(path: "outbox.json")); XCTAssertEqual(try model().outbox, Outbox()); XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: a.path).filter { $0.hasPrefix("outbox-unreadable") }.count, 1) }
@@ -40,16 +40,16 @@ import SwiftUI
     // MARK: Searching and jumping
 
     func testKindsInTheWindow() async throws {
-        let m = try model(); try hub.add(message("Which beds?", .strategist)); let p = try hub.add(message("Pin me")); try hub.flag(p.id, pinned: true); try hub.add(message("Plain")); await m.refresh()
+        let m = try model(); try hub.add(message("Which beds?", .bot)); let p = try hub.add(message("Pin me")); try hub.flag(p.id, pinned: true); try hub.add(message("Plain")); await m.refresh()
         func found(_ n: [String]) async throws { for _ in 0..<40 where m.found?.map(\.body) != n { try await Task.sleep(for: .milliseconds(50)) }; XCTAssertEqual(m.found?.map(\.body), n) }
         m.toggle(.questions); try await found(["Which beds?"]); m.toggle(.pinned); try await found([]); m.toggle(.questions); try await found(["Pin me"]); XCTAssertNil(m.searchNote)
         m.hub = Before100(inner: link); m.query = "pin"; m.search(); try await found(["Pin me"]); XCTAssertNil(m.searchNote); m.query = ""; await m.find("", [.pinned]); XCTAssertEqual(m.found?.map(\.body), ["Pin me"]); XCTAssertTrue(m.searchNote!.contains("Update hubvessactl"))
         m.clearSearch(); XCTAssertNil(m.found); XCTAssertEqual(m.kinds, [])
     }
     func testAPinnedMessageIsFoundAnywhere() async throws {
-        let m = try model(), old = try hub.add(message("Old and pinned")); try hub.flag(old.id, pinned: true); for i in 0..<330 { try hub.add(message("Note \(i)")) }; let other = try hub.add(Message(thread: "decisions", from: .strategist, name: "Strategist", body: "There")); try hub.flag(other.id, pinned: true); await m.refresh(); XCTAssertFalse(m.snap.messages.contains { $0.id == old.id })
+        let m = try model(), old = try hub.add(message("Old and pinned")); try hub.flag(old.id, pinned: true); for i in 0..<330 { try hub.add(message("Note \(i)")) }; let other = try hub.add(Message(thread: "decisions", from: .bot, name: HubNames.bot, body: "There")); try hub.flag(other.id, pinned: true); await m.refresh(); XCTAssertFalse(m.snap.messages.contains { $0.id == old.id })
         func at(_ id: String) async throws { for _ in 0..<100 where m.focus != id { try await Task.sleep(for: .milliseconds(30)) }; XCTAssertEqual(m.focus, id) }
-        m.kinds = [.code]; m.nextPinned(); try await at(other.id); XCTAssertEqual(m.thread, "decisions"); XCTAssertEqual(m.kinds, []); m.nextPinned(); try await at(old.id); XCTAssertEqual(m.thread, "strategist"); XCTAssertTrue(m.snap.messages.contains { $0.id == old.id })
+        m.kinds = [.code]; m.nextPinned(); try await at(other.id); XCTAssertEqual(m.thread, "decisions"); XCTAssertEqual(m.kinds, []); m.nextPinned(); try await at(old.id); XCTAssertEqual(m.thread, HubNames.key); XCTAssertTrue(m.snap.messages.contains { $0.id == old.id })
         for _ in 0..<100 where m.focus != nil { try await Task.sleep(for: .milliseconds(50)) }; XCTAssertNil(m.focus, "the outline fades")
     }
 
@@ -63,7 +63,7 @@ import SwiftUI
         m.askToSearch(); XCTAssertEqual(m.tab, .messages); XCTAssertTrue(m.searchWanted)
     }
     func testUpAnswersOnlyFromAnEmptyComposer() async throws {
-        let m = try model(); let a = try hub.add(message("From Strategist", .strategist)); try hub.add(message("Mine")); await m.refresh(); m.typed = "two\nlines"; XCTAssertFalse(m.composeUp(typing: true, inText: true), "the cursor moves as always"); XCTAssertNil(m.draft.replyTo)
+        let m = try model(); let a = try hub.add(message("From \(HubNames.bot)", .bot)); try hub.add(message("Mine")); await m.refresh(); m.typed = "two\nlines"; XCTAssertFalse(m.composeUp(typing: true, inText: true), "the cursor moves as always"); XCTAssertNil(m.draft.replyTo)
         m.typed = ""; XCTAssertFalse(m.composeUp(typing: false, inText: true), "another field keeps its keys"); XCTAssertTrue(m.composeUp(typing: true, inText: true)); XCTAssertEqual(m.draft.replyTo, a.id); XCTAssertFalse(m.composeUp(typing: true, inText: true)); let n = m.replyAsked; m.typed = "x"; XCTAssertTrue(m.composeUp(typing: false, inText: false)); XCTAssertEqual(m.replyAsked, n + 1); XCTAssertEqual(m.typed, "x"); m.toggleSwitcher(); XCTAssertFalse(m.composeUp(typing: false, inText: false))
     }
 
@@ -72,7 +72,7 @@ import SwiftUI
     func testExportingAndCheckingFromSettings() async throws {
         let m = try model(demo: true); await m.refresh(); m.setLibrary(folder.appending(path: "out")); XCTAssertEqual(m.prefs.libraryFolder.lastPathComponent, LibraryOrder.name); XCTAssertEqual(m.libraryPlace, "out / Hubvessa Library"); XCTAssertFalse(m.libraryIsThere)
         m.toggleZip(); m.togglePart(.roadmap); await m.exportLibrary(); XCTAssertNil(m.libraryProblem); XCTAssertEqual(m.libraryCheck?.ok, true); XCTAssertEqual(m.libraryWork, .idle); XCTAssertNotNil(m.libraryLast?.zip); XCTAssertFalse(FileManager.default.fileExists(atPath: m.prefs.libraryFolder.appending(path: "roadmap").path))
-        let later = try model(demo: true); XCTAssertEqual(later.libraryLast, m.libraryLast); XCTAssertTrue(later.prefs.libraryZip); XCTAssertEqual(later.libraryParts, Set(LibraryPart.allCases).subtracting([.roadmap])); try Data("x".utf8).write(to: later.prefs.libraryFolder.appending(path: "INDEX.md")); link.on = false; await later.verifyLibrary(); XCTAssertEqual(later.libraryCheck?.changed, ["INDEX.md"], "checking works without HubMachine")
+        let later = try model(demo: true); XCTAssertEqual(later.libraryLast, m.libraryLast); XCTAssertTrue(later.prefs.libraryZip); XCTAssertEqual(later.libraryParts, Set(LibraryPart.allCases).subtracting([.roadmap])); try Data("x".utf8).write(to: later.prefs.libraryFolder.appending(path: "INDEX.md")); link.on = false; await later.verifyLibrary(); XCTAssertEqual(later.libraryCheck?.changed, ["INDEX.md"], "checking works without \(HubNames.machine)")
         await later.exportLibrary(); XCTAssertNotNil(later.libraryProblem); XCTAssertEqual(later.libraryWork, .idle)
         XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: Data("{}".utf8)).libraryParts, LibraryPart.allCases); XCTAssertEqual(Preferences().libraryFolder, LibraryOrder.usual)
     }

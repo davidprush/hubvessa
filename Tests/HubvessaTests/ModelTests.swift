@@ -12,8 +12,8 @@ final class Switch: Hub, @unchecked Sendable {
     var on: Bool { get { l.withLock { _on } } set { l.withLock { _on = newValue } } }
     var loseAnswer: Bool { get { l.withLock { _lose } } set { l.withLock { _lose = newValue } } }
     func call(_ q: Request) async throws -> Reply {
-        guard on else { throw Unreachable("HubMachine is not answering at hub.example.") }
-        let r = try await inner.call(q); if loseAnswer, q.op == .send { throw Unreachable("The connection to HubMachine closed.") }; return r
+        guard on else { throw Unreachable("\(HubNames.machine) is not answering at hub.example.") }
+        let r = try await inner.call(q); if loseAnswer, q.op == .send { throw Unreachable("The connection to \(HubNames.machine) closed.") }; return r
     }
 }
 @MainActor class ModelCase: Scratch {
@@ -31,11 +31,11 @@ final class Switch: Hub, @unchecked Sendable {
         let f = folder.appending(path: "note.md"); try Data("hello".utf8).write(to: f)
         m.typed = "  First message "; m.attach([f, f]); XCTAssertEqual(m.draft.files.count, 1); await m.deliver()
         XCTAssertNil(m.problem); XCTAssertEqual(m.typed, ""); XCTAssertEqual(m.shown.map(\.body), ["First message"]); XCTAssertEqual(m.shown[0].delivery, .stored); XCTAssertEqual(m.threadFiles.map(\.name), ["note.md"])
-        try hub.markRead(by: .strategist); await m.refresh(); XCTAssertEqual(m.shown[0].delivery, .read)
-        try hub.add(message("Answer", .strategist, to: m.shown[0].id)); await m.refresh(); XCTAssertEqual(m.shown.map(\.delivery), [.replied, .stored]); XCTAssertEqual(m.unread, 1)
+        try hub.markRead(by: .bot); await m.refresh(); XCTAssertEqual(m.shown[0].delivery, .read)
+        try hub.add(message("Answer", .bot, to: m.shown[0].id)); await m.refresh(); XCTAssertEqual(m.shown.map(\.delivery), [.replied, .stored]); XCTAssertEqual(m.unread, 1)
     }
     func testMissingHubMachineKeepsTheTypedMessage() async throws {
-        let m = try model(); link.on = false; await m.refresh(); XCTAssertEqual(m.link, .offline("HubMachine is not answering at hub.example."))
+        let m = try model(); link.on = false; await m.refresh(); XCTAssertEqual(m.link, .offline("\(HubNames.machine) is not answering at hub.example."))
         m.typed = "Please keep me"; await m.deliver()
         XCTAssertEqual(m.typed, ""); XCTAssertNil(m.problem); XCTAssertNil(m.sending); XCTAssertEqual(m.outbox.items.map(\.draft.text), ["Please keep me"]); XCTAssertEqual(m.shown.map(\.delivery), [.sent])
         let later = try model(); XCTAssertEqual(later.outbox.items.map(\.draft.text), ["Please keep me"], "it is still there after quitting")
@@ -52,17 +52,17 @@ final class Switch: Hub, @unchecked Sendable {
         XCTAssertTrue(m.problem!.contains("no longer where it was")); XCTAssertEqual(m.typed, "With file"); XCTAssertEqual(m.draft.files.count, 1)
     }
     func testEachConversationKeepsItsOwnDraft() async throws {
-        let m = try model(); await m.refresh(); m.typed = "for Strategist"; m.open("decisions"); XCTAssertEqual(m.typed, ""); m.typed = "a decision"; m.open("strategist"); XCTAssertEqual(m.typed, "for Strategist")
+        let m = try model(); await m.refresh(); m.typed = "for \(HubNames.bot)"; m.open("decisions"); XCTAssertEqual(m.typed, ""); m.typed = "a decision"; m.open(HubNames.key); XCTAssertEqual(m.typed, "for \(HubNames.bot)")
     }
     func testNewRepliesAreAnnouncedOnce() async throws {
-        let m = try model(); try hub.add(message("old", .strategist)); await m.refresh(); XCTAssertEqual(told, [])
-        try hub.add(message("new", .strategist)); await m.refresh(); await m.refresh(); XCTAssertEqual(told, ["new"])
-        m.prefs.notify = false; try hub.add(message("quiet", .strategist)); await m.refresh(); XCTAssertEqual(told, ["new"])
+        let m = try model(); try hub.add(message("old", .bot)); await m.refresh(); XCTAssertEqual(told, [])
+        try hub.add(message("new", .bot)); await m.refresh(); await m.refresh(); XCTAssertEqual(told, ["new"])
+        m.prefs.notify = false; try hub.add(message("quiet", .bot)); await m.refresh(); XCTAssertEqual(told, ["new"])
     }
     func testFiltersAndTheOtherTabsSayWhatTheyAre() async throws {
         let m = try model(demo: true); await m.refresh(); XCTAssertEqual(m.unread, 2)
         m.showing = .files; XCTAssertEqual(m.shown.count, 1); m.showing = .decisions; XCTAssertEqual(m.shown.count, 1)
-        XCTAssertEqual(Tab.allCases.filter { !$0.works }, [], "every tab works from stage 4"); XCTAssertEqual(Tab.allCases.filter(\.reads), [.roadmap, .planning, .today, .history, .files, .telemetry, .view3D, .graph, .rules, .skills]); XCTAssertEqual(Tab.allCases.count, 13)
+        XCTAssertEqual(Tab.allCases.filter { !$0.works }, [], "every tab works from stage 4"); XCTAssertEqual(Tab.allCases.filter(\.reads), [.roadmap, .planning, .today, .history, .files, .telemetry, .view3D, .graph, .rules, .skills, .projects]); XCTAssertEqual(Tab.allCases.count, 14)
     }
     func testThemesAndTheirDefault() async throws {
         XCTAssertEqual(Preferences().look, .system); XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: Data("{}".utf8)).look, .system); XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: Data("{\"look\":\"other\"}".utf8)).look, .system)

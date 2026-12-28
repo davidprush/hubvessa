@@ -5,7 +5,7 @@ import XCTest
 final class PolishTests: Scratch {
     func seeded() throws -> (MessageStore, [String: String]) {
         let s = try store(); var id: [String: String] = [:]
-        func say(_ k: String, _ t: String, _ from: Side = .strategist, files: [Attachment] = [], decision: Bool = false) throws { id[k] = try s.add(Message(thread: "strategist", from: from, name: "Sam", body: t, decision: decision, files: files)).id }
+        func say(_ k: String, _ t: String, _ from: Side = .bot, files: [Attachment] = [], decision: Bool = false) throws { id[k] = try s.add(Message(thread: HubNames.key, from: from, name: "Sam", body: t, decision: decision, files: files)).id }
         try say("code", "Garden block\n\n```zsh\nls beds?\n```"); try say("ask", "Which garden beds go first?", .owner); try say("yes", "Approved: garden plan 1.2.0", .owner, decision: true); try say("askDecision", "Shall we keep the garden cedar?", decision: true); try say("url", "See https://example.com/?q=garden for more")
         try say("pic", "The garden", files: [try RichDemo.file(0, "bed.png", in: s)]); let d = Data("x".utf8); try say("file", "A garden list", files: [try s.receive(UUID().uuidString, name: "list.csv", offset: 0, data: d, sha256: Checksum.of(d))!]); try s.flag(id["ask"]!, pinned: true); return (s, id)
     }
@@ -30,7 +30,7 @@ final class PolishTests: Scratch {
         let a = r("Which one?", replied: 250); XCTAssertEqual(a.status, .answered); XCTAssertEqual(a.at, 250); XCTAssertEqual(r("Keep").at, 100); XCTAssertEqual(a.by, "Sam"); XCTAssertEqual(r("Go with v1.2.0 at 0a1b2c3d4e5f, not 1.2").refs, ["v1.2.0", "0a1b2c3d"])
     }
     func testTheQueueKeepsItsOrderAndSkipsWhatWasRefused() throws {
-        var o = Outbox(); for t in ["a", "b", "c"] { var d = Draft(); d.text = t; o.add(Queued(thread: "strategist", name: "Sam", draft: d, queued: 1)) }; XCTAssertEqual(o.next?.draft.text, "a"); o.refuse(o.items[0].id, "no"); XCTAssertEqual(o.next?.draft.text, "b"); o.refuse(o.items[0].id, nil); XCTAssertEqual(o.next?.draft.text, "a")
+        var o = Outbox(); for t in ["a", "b", "c"] { var d = Draft(); d.text = t; o.add(Queued(thread: HubNames.key, name: "Sam", draft: d, queued: 1)) }; XCTAssertEqual(o.next?.draft.text, "a"); o.refuse(o.items[0].id, "no"); XCTAssertEqual(o.next?.draft.text, "b"); o.refuse(o.items[0].id, nil); XCTAssertEqual(o.next?.draft.text, "a")
         o.add(o.items[1]); XCTAssertEqual(o.items.count, 3, "the same message waits once"); XCTAssertEqual(try JSONDecoder().decode(Outbox.self, from: JSONEncoder().encode(o)), o); o.remove(o.items[0].id); XCTAssertEqual(o.items.map(\.draft.text), ["b", "c"])
     }
 }

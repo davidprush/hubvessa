@@ -23,7 +23,7 @@ private func tone(state: String) -> Tone { state == "done" ? .good : state == "r
 struct TelemetrySide: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("Read-only. Telemetry is collected on HubMachine and never changes the desk Macs.") {
+        SideList("Read-only. Telemetry is collected on \(HubNames.machine) and never changes the desk Macs.") {
             Head("VIEWS")
             ForEach(Array(["Fleet", "Builds", "Soaks", "Swap", "Activity"].enumerated()), id: \.offset) { i, t in SideRow(lit: m.telemetryPick.view == i) { m.telemetryPick.view = i } _: { Name(t) } }
             Head("LATEST BY PROJECT")
@@ -35,7 +35,7 @@ struct TelemetrySide: View {
 struct TelemetryStrip: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        Pill(m.online ? .good : .bad, m.online ? "HUBMACHINE REACHABLE" : "HUBMACHINE NOT CONNECTED"); if let t = m.telemetry { Pill(.accent, "UPDATED \(When.time(t.now.at)) \(When.zone)") }; Pill(.plain, "READ-ONLY")
+        Pill(m.online ? .good : .bad, m.online ? "\(HubNames.machine.uppercased()) REACHABLE" : "\(HubNames.machine.uppercased()) NOT CONNECTED"); if let t = m.telemetry { Pill(.accent, "UPDATED \(When.time(t.now.at)) \(When.zone)") }; Pill(.plain, "READ-ONLY")
         Spacer()
         Segments(["Now", "1 h", "24 h"], m.telemetryPick.range) { m.telemetryPick.range = $0 }
         Btn("Refresh") { Task { await m.lookAtHub(now: true) } }.disabled(!m.online)
@@ -51,23 +51,23 @@ struct TelemetryTab: View {
             case 3: SwapCard(m: m, t: t)
             case 4: ActivityCard(m: m)
             default: VStack(spacing: 12) {
-                Panel("FLEET", "HubMachine and this Mac are read") { Fleet(m: m, t: t) }
+                Panel("FLEET", "\(HubNames.machine) and this Mac are read") { Fleet(m: m, t: t) }
                 HStack(spacing: 12) { builds(t); SwapCard(m: m, t: t); ActivityCard(m: m) }
             }
             } }
-        } else { Panel("TELEMETRY", "read-only", fill: true) { if m.online, m.hubProblem == nil { Vacant("Reading HubMachine", "The first reading appears in a moment.") } else { Waiting(m: m, title: "", text: "") } } }
+        } else { Panel("TELEMETRY", "read-only", fill: true) { if m.online, m.hubProblem == nil { Vacant("Reading \(HubNames.machine)", "The first reading appears in a moment.") } else { Waiting(m: m, title: "", text: "") } } }
     }
     /// Beside the other cards there is room for the time, or for the day once it is over.
     func started(_ d: Double) -> String { Calendar.current.isDate(Date(timeIntervalSince1970: d), inSameDayAs: m.clock()) ? When.time(d) : When.short(d).split(separator: " ").prefix(2).joined(separator: " ") }
     func builds(_ t: Telemetry, whole: Bool = false) -> some View {
-        Panel("BUILDS AND CHECKS", "HubMachine", fill: true) {
-            if t.jobs.isEmpty { Vacant(t.hasJobs ? "No builds on record" : "No build records set", t.hasJobs ? "Builds and tests that run on HubMachine appear here." : "Name the job folder in sources.json on HubMachine.") }
+        Panel("BUILDS AND CHECKS", HubNames.machine, fill: true) {
+            if t.jobs.isEmpty { Vacant(t.hasJobs ? "No builds on record" : "No build records set", t.hasJobs ? "Builds and tests that run on \(HubNames.machine) appear here." : "Name the job folder in sources.json on \(HubNames.machine).") }
             else { Rows([Col("Project", 1.5), Col("Job", 0.7), Col("State", 0.95), Col(whole ? "Started · \(When.zone)" : "Started", 1)], t.jobs) { [.name($0.name), .text($0.kind), .tone($0.state, tone(state: $0.state)), .text(whole ? When.short($0.started) : started($0.started))] } }
         }
     }
     func soaks(_ t: Telemetry) -> some View {
-        Panel("SOAK RECORDS", "on HubMachine", fill: true) {
-            if t.soaks.isEmpty { Vacant("No soak records on HubMachine", "Logs with soak in their name, in the folders named in sources.json, appear here.") }
+        Panel("SOAK RECORDS", "on \(HubNames.machine)", fill: true) {
+            if t.soaks.isEmpty { Vacant("No soak records on \(HubNames.machine)", "Logs with soak in their name, in the folders named in sources.json, appear here.") }
             else { Rows([Col("Project", 1.3), Col("Record"), Col("State", 0.6), Col("Last written · \(When.zone)", 1), Col("Last line", 3)], t.soaks) { [.name($0.project), .text($0.name), .tone($0.state, tone(state: $0.state)), .text(When.short($0.changed)), .text($0.last)] } }
         }
     }
@@ -78,7 +78,7 @@ struct Fleet: View {
     let t: Telemetry
     var body: some View {
         HStack(spacing: 10) {
-            card("HubMachine", "hub", t.jobs.contains { $0.state == "running" } ? ("BUILD", .warn) : ("ONLINE", .good)) { meters(t.now); Meter(name: "SWAP", value: Double(t.now.swap) / Double(Reading.cap), text: "\(String(format: "%.2f", Double(t.now.swap) / 1_073_741_824)) / 2 GB", tone: t.now.swap >= Reading.cap ? .bad : .warn) }
+            card(HubNames.machine, "hub", t.jobs.contains { $0.state == "running" } ? ("BUILD", .warn) : ("ONLINE", .good)) { meters(t.now); Meter(name: "SWAP", value: Double(t.now.swap) / Double(Reading.cap), text: "\(String(format: "%.2f", Double(t.now.swap) / 1_073_741_824)) / 2 GB", tone: t.now.swap >= Reading.cap ? .bad : .warn) }
             card("This Mac", m.mac, ("ONLINE", .good)) { if let r = m.thisMac { meters(r) }; Note("read by this app only", .muted, size: 11).frame(height: 18) }
             let desks = t.desks.filter { $0.caseInsensitiveCompare(m.mac) != .orderedSame }
             ForEach(desks.prefix(3), id: \.self) { d in card(d, "", ("NOT READ", .plain)) { Para("The desk reading is not available. Reading it would need something installed there.").lineLimit(3) } }
@@ -99,7 +99,7 @@ struct SwapCard: View {
     let t: Telemetry
     var body: some View {
         let span = [900.0, 3600, 86400][m.telemetryPick.range], s = t.swap.filter { $0.at >= t.now.at - span }, over = t.now.swap >= Reading.cap
-        Panel("HUBMACHINE SWAP", ["last 15 minutes", "last hour", "last 24 hours"][m.telemetryPick.range], fill: true) {
+        Panel("\(HubNames.machine.uppercased()) SWAP", ["last 15 minutes", "last hour", "last 24 hours"][m.telemetryPick.range], fill: true) {
             HStack(spacing: 8) { fact("NOW", gigabytes(t.now.swap), over ? .bad : .warn); fact("PEAK TODAY", gigabytes(m.peak), .text); fact("CAP", "2 GB", .good) }
             Canvas { c, z in
                 let top = Double(max(Reading.cap, s.map(\.used).max() ?? 0)) * 1.12

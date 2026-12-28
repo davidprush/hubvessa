@@ -7,7 +7,7 @@ final class LinkTests: Scratch {
     /// A stand-in for the helper on HubMachine that keeps its store in this test's folder.
     func wrapper(_ name: String = "my helper's copy") throws -> URL {
         let w = folder.appending(path: name)
-        try "#!/bin/sh\nHUBVESSA_STORE='\(folder.path)/hub' exec '\(helper)' \"$@\"\n".write(to: w, atomically: true, encoding: .utf8); try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: w.path)
+        try "#!/bin/sh\n\(ProcessInfo.processInfo.environment["HUBVESSA_PROFILE"].map { "export HUBVESSA_PROFILE='\($0)'\n" } ?? "")HUBVESSA_STORE='\(folder.path)/hub' exec '\(helper)' \"$@\"\n".write(to: w, atomically: true, encoding: .utf8); try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: w.path)
         return w
     }
     func unreachable(_ text: String, _ l: HubLink, line: UInt = #line) async { do { _ = try await l.call(Request(.sync)); XCTFail("should not connect", line: line) } catch { XCTAssertTrue(error is Unreachable, line: line); XCTAssertTrue(error.localizedDescription.contains(text), error.localizedDescription, line: line) } }
@@ -15,7 +15,7 @@ final class LinkTests: Scratch {
         let f = folder.appending(path: "photo.bin"), d = Data((0..<1_700_000).map { UInt8(truncatingIfNeeded: $0 &* 7 &+ $0 >> 9) }); try d.write(to: f)
         let a = try await Transfer.send(f, id: UUID().uuidString, over: l); XCTAssertEqual(a.sha256, Checksum.of(d))
         var q = Request(.send); q.message = message("With a file\nand two lines", files: [a]); let kept = try await l.call(q).message; XCTAssertEqual(kept?.delivery, .stored)
-        q = Request(.sync); q.thread = "strategist"; let r = try await l.call(q); XCTAssertEqual(r.snapshot?.messages.map(\.id), [kept!.id])
+        q = Request(.sync); q.thread = HubNames.key; let r = try await l.call(q); XCTAssertEqual(r.snapshot?.messages.map(\.id), [kept!.id])
         q.rev = r.rev; let same = try await l.call(q); XCTAssertNil(same.snapshot, "nothing is sent when nothing changed")
         let out = folder.appending(path: "down"), u = try await Transfer.fetch(a, into: out, over: l); XCTAssertEqual(try Checksum.of(file: u), a.sha256)
         do { try await Transfer.fetch(a, into: out, over: l); XCTFail("must not replace unasked") } catch { XCTAssertTrue(error.localizedDescription.contains("already")) }

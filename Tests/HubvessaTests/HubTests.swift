@@ -40,7 +40,7 @@ final class HubTests: Scratch {
     func testRulesAndSkills() throws {
         let r = try records(hub().1), u = try XCTUnwrap(r.rules)
         XCTAssertEqual([u.standing.count, u.gates.count, u.deny.count, u.approve.count], [5, 4, 3, 3]); XCTAssertEqual(u.hard, "No sprays shall ever be used in the greenhouse."); XCTAssertEqual(u.gates[0], Rule(name: "Change the plan", meaning: "Sam", note: "stays waiting"))
-        XCTAssertEqual(r.skills.count, 5); let s = try XCTUnwrap(r.skills.first { $0.name == "Label a plant" }); XCTAssertEqual(s.usedBy, ["Strategist", "Builders"]); XCTAssertEqual(s.version, "3"); XCTAssertEqual(s.changes.count, 3); XCTAssertEqual(r.proposals.map(\.state), ["waiting"])
+        XCTAssertEqual(r.skills.count, 5); let s = try XCTUnwrap(r.skills.first { $0.name == "Label a plant" }); XCTAssertEqual(s.usedBy, [HubNames.bot, "Builders"]); XCTAssertEqual(s.version, "3"); XCTAssertEqual(s.changes.count, 3); XCTAssertEqual(r.proposals.map(\.state), ["waiting"])
     }
     func testAnEmptyHubIsNotAnError() throws {
         let v = Service(try store()), r = try records(v); XCTAssertEqual(r, Records()); XCTAssertEqual(v.answer(Request(.list)).listing, Listing(path: "")); XCTAssertEqual(v.hub.find("x"), FileHits()); XCTAssertFalse(FileManager.default.fileExists(atPath: v.hub.root.path), "looking does not create the folder")
@@ -72,7 +72,7 @@ final class HubTests: Scratch {
             let t = try String(contentsOf: src.appending(path: f + ".swift"), encoding: .utf8)
             for w in [".write(", "createFile", "createDirectory", "removeItem", "moveItem", "copyItem", "replaceItem", "setAttributes", "forWriting", "forUpdating", "O_WRONLY", "O_RDWR", "O_CREAT", "unlink(", "rename(", "Process(", "sql.run", "URLSession"] { XCTAssertFalse(t.contains(w), "\(f) has \(w)") }
         }
-        XCTAssertEqual(Request.Op.allCases.map(\.rawValue).sorted(), ["approve", "find", "flag", "get", "hello", "history", "library", "list", "look", "piece", "plans", "proposals", "propose", "put", "react", "read", "records", "reject", "search", "send", "sync", "telemetry"], "a new request needs its own read-only check; react has testReactingNeverTouchesTheHub, library has testAnExportHoldsEverythingAndEveryFileIsListed")
+        XCTAssertEqual(Request.Op.allCases.map(\.rawValue).sorted(), ["approve", "board", "bots", "find", "flag", "get", "hello", "history", "hub", "library", "list", "look", "piece", "plans", "proposals", "propose", "put", "react", "read", "records", "reject", "search", "send", "sync", "telemetry"], "a new request needs its own read-only check; react has testReactingNeverTouchesTheHub, library has testAnExportHoldsEverythingAndEveryFileIsListed; hub, bots and board have HubMoveTests, RosterTests and BoardTests")
     }
     func testNothingOutsideTheHubCanBeRead() throws {
         let (h, v, _) = try hub(), fm = FileManager.default, out = folder.appending(path: "outside.md"); try "private words".write(to: out, atomically: true, encoding: .utf8)
@@ -121,7 +121,7 @@ final class HubTests: Scratch {
         XCTAssertTrue(Job.failed("x\nExecuted 54 tests, with 1 failure (0 unexpected)")); XCTAssertTrue(Job.failed("EXIT 1\nswap")); XCTAssertFalse(Job.failed("EXIT 0\nExecuted 54 tests, with 0 failures")); XCTAssertEqual(Job.name("P=/tmp/x; cd $P && swift test", "/tmp"), "unnamed"); XCTAssertEqual(Job.name("swift test", "/x/shed/logs"), "shed")
         let j = Job.read(h); XCTAssertEqual(j.map(\.name), ["shed", "shed", "planner"]); XCTAssertEqual(j.map(\.state), ["exit 1", "running", "done"]); XCTAssertEqual(j.map(\.kind), ["build", "DMG", "tests"]); XCTAssertEqual(j[2].swap, 512 << 20)
         let t = Telemetry.read(h); XCTAssertEqual(t.soaks.map(\.last), ["day 5: no gap"]); XCTAssertEqual(t.soaks.map(\.state), ["recording"]); XCTAssertEqual(t.soaks.map(\.project), ["rain-log"]); XCTAssertTrue(t.swap.contains { $0.used == 512 << 20 })
-        let sent = String(decoding: try JSONEncoder().encode(t), as: UTF8.self); XCTAssertFalse(sent.contains("TOKEN")); XCTAssertFalse(sent.contains(folder.lastPathComponent), "no command and no path leaves HubMachine")
+        let sent = String(decoding: try JSONEncoder().encode(t), as: UTF8.self); XCTAssertFalse(sent.contains("TOKEN")); XCTAssertFalse(sent.contains(folder.lastPathComponent), "no command and no path leaves \(HubNames.machine)")
         XCTAssertEqual(try Entry.read(h, s).filter { $0.source == "build records" }.count, 3)
     }
     func testSwapIsNotedOnceAMinute() throws {

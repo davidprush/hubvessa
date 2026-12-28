@@ -39,14 +39,14 @@ struct HistoryStrip: View {
         Pill(.accent, "\(m.historyFound?.count ?? m.records?.entries ?? 0) \(m.historyFound == nil ? "ENTRIES" : "FOUND")"); Pill(.plain, "NEWEST FIRST"); Pill(.good, "APPEND-ONLY")
         Spacer()
         Segments(["Timeline", "Changes"], m.historyPick.changes ? 1 : 0) { m.historyPick.changes = $0 == 1 }
-        Btn("Download log") { if let l = m.records?.logs.last { Task { await m.save(l) } } }.disabled(m.records?.logs.isEmpty != false || !m.online).help("Copies the newest history file from HubMachine")
+        Btn("Download log") { if let l = m.records?.logs.last { Task { await m.save(l) } } }.disabled(m.records?.logs.isEmpty != false || !m.online).help("Copies the newest history file from \(HubNames.machine)")
     }
 }
 struct HistoryTab: View {
     @Environment(\.pal) private var p
     @ObservedObject var m: AppModel
     var body: some View {
-        if m.records?.history.isEmpty != false { Panel("HISTORY", "read-only", fill: true) { Waiting(m: m, title: "No history yet", text: "Decisions sent in Messages, HubMachine's builds and the files in hub/history are listed here.") } }
+        if m.records?.history.isEmpty != false { Panel("HISTORY", "read-only", fill: true) { Waiting(m: m, title: "No history yet", text: "Decisions sent in Messages, \(HubNames.machine)'s builds and the files in hub/history are listed here.") } }
         else {
             Halves("history") {
                 Panel("HISTORY", (m.records?.entries ?? 0) > (m.records?.history.count ?? 0) ? "newest \(m.records!.history.count); search covers all" : "decisions, builds, soaks, rules", fill: true) {

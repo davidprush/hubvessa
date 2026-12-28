@@ -25,7 +25,7 @@ public struct TerminalInfo: Codable, Equatable, Identifiable, Sendable {
     }
     /// Local zsh or HubMachine SSH itself, not one that was added.
     public var isBuiltIn: Bool { id == .local || id == .remote }
-    public static func usualName(_ k: Kind) -> String { k == .local ? "Local zsh" : "HubMachine SSH" }
+    public static func usualName(_ k: Kind) -> String { k == .local ? "Local zsh" : "\(HubNames.machine) SSH" }
     public var name: String { given.isEmpty ? Self.usualName(kind) : given }
 }
 

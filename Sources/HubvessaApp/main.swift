@@ -8,7 +8,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     @MainActor static var model: AppModel?
     @MainActor static var appearance: Appearance?
     func applicationDidFinishLaunching(_ n: Notification) {
-        NSApp.setActivationPolicy(.regular); NSApp.activate(); if let m = Delegate.model { Delegate.appearance = Appearance(m); m.start() }
+        NSApp.setActivationPolicy(.regular); NSApp.activate(); if let m = Delegate.model { Delegate.appearance = Appearance(m); m.greet(); m.start() }
         // 1.0.1: windows coming and going, being covered, or being put in the Dock change whether the conversation is being looked at.
         for name in [NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification, NSWindow.willCloseNotification, NSWindow.didBecomeKeyNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
@@ -42,4 +42,5 @@ struct HubvessaApp: App {
             .windowStyle(.hiddenTitleBar).defaultSize(width: 1400, height: 780).commands { HubvessaCommands(model) }
     }
 }
+if CommandLine.arguments.contains("--self-check") { Task.detached { let s = await AppCheck.run(); print(SelfCheck.report(s)); exit(s.allSatisfy(\.ok) ? 0 : 1) }; dispatchMain() }
 HubvessaApp.main()

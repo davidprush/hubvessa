@@ -93,12 +93,12 @@ enum RichDemo {
         let clock = s.now; defer { s.now = clock }
         func say(_ from: Side, _ m: Int, _ t: String, files: [Attachment] = [], cites: [String] = [], to: String? = nil) throws -> Message {
             s.now = { at(9, m) }
-            return try s.add(Message(thread: "strategist", from: from, name: from == .owner ? Demo.person : "Strategist", body: t, sent: at(9, m), replyTo: to, cites: cites, files: files))
+            return try s.add(Message(thread: HubNames.key, from: from, name: from == .owner ? Demo.person : HubNames.bot, body: t, sent: at(9, m), replyTo: to, cites: cites, files: files))
         }
-        if with { _ = try say(.strategist, 10, plan) }
-        let a = try say(.owner, 12, ask); try s.markRead(by: .strategist)
+        if with { _ = try say(.bot, 10, plan) }
+        let a = try say(.owner, 12, ask); try s.markRead(by: .bot)
         let note = Data("# Notes\n".utf8), f = try s.receive(UUID().uuidString, name: "planner-notes.md", offset: 0, data: note, sha256: Checksum.of(note))!
-        _ = try say(.strategist, 15, install, files: try names.enumerated().map { try file($0.offset, $0.element, in: s) } + [f], cites: ["Planner 2.1"], to: a.id)
+        _ = try say(.bot, 15, install, files: try names.enumerated().map { try file($0.offset, $0.element, in: s) } + [f], cites: ["Planner 2.1"], to: a.id)
         _ = try say(.owner, 18, "All good. Thank you!")
     }
 }

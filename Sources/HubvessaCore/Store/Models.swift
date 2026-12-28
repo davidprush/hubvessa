@@ -2,8 +2,15 @@
 import Foundation
 
 /// The two people in every conversation.
-public enum Side: String, Codable, Sendable { case owner, strategist
-    public var other: Side { self == .owner ? .strategist : .owner }
+public enum Side: Codable, Hashable, Sendable { case owner, bot
+    public var other: Side { self == .owner ? .bot : .owner }
+    /// How the store and the wire write it: owner, or the word this hub uses for its Coordinator.
+    public var rawValue: String { self == .owner ? "owner" : HubNames.key }
+    public init?(rawValue: String) { switch rawValue { case "owner": self = .owner; case HubNames.key: self = .bot; default: return nil } }
+    /// Every message that is not the owner's is the bots' side, whatever word an earlier or another hub used for it.
+    init(stored: String) { self = stored == "owner" ? .owner : .bot }
+    public init(from d: Decoder) throws { self.init(stored: try d.singleValueContainer().decode(String.self)) }
+    public func encode(to e: Encoder) throws { var c = e.singleValueContainer(); try c.encode(rawValue) }
 }
 /// How far a message has come.
 public enum Delivery: String, Codable, Sendable, CaseIterable { case sent, stored, read, replied }
@@ -21,6 +28,8 @@ public struct Message: Codable, Equatable, Identifiable, Sendable {
     public var reactions: [Reaction]?
     /// What `replyTo` points at, in one line. The store fills it in.
     public var quote: Quote?
+    /// From 2.0.0: which bot wrote it, when it was not the Coordinator, and what it asks.
+    public var bot: String?, questions: [Question]?
     public init(id: String = UUID().uuidString, thread: String, from: Side, name: String, body: String, sent: Double = Date().timeIntervalSince1970, replyTo: String? = nil, decision: Bool = false, cites: [String] = [], files: [Attachment] = []) {
         self.id = id; self.thread = thread; self.from = from; self.name = name; self.body = body; self.sent = sent; self.replyTo = replyTo; self.decision = decision; self.cites = cites; self.files = files
     }

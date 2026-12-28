@@ -7,7 +7,7 @@ enum LibraryWork: Equatable { case idle, running(LibraryProgress), checking }
 
 extension AppModel {
     static let librarySection = "Export & Library"
-    static let sections = ["Appearance", "Connection", "Messages", "Access", "Downloads", librarySection, "Privacy"]
+    static let sections = ["Appearance", "Connection", "Messages", "Access", "Downloads", librarySection, "Privacy", hubSection]
     var exporting: Bool { libraryWork != .idle }
     var libraryParts: Set<LibraryPart> { Set(prefs.libraryParts) }
     func togglePart(_ p: LibraryPart) { let s = libraryParts.symmetricDifference([p]); prefs.libraryParts = LibraryPart.allCases.filter(s.contains); savePrefs() }
@@ -28,7 +28,7 @@ extension AppModel {
     func stopExport() { libraryTask?.cancel() }
     func exportLibrary() async {
         guard !exporting else { return }
-        libraryRun += 1; let run = libraryRun; libraryProblem = nil; libraryCheck = nil; libraryWork = .running(LibraryProgress(0, 0, "Looking at HubMachine"))
+        libraryRun += 1; let run = libraryRun; libraryProblem = nil; libraryCheck = nil; libraryWork = .running(LibraryProgress(0, 0, "Looking at \(HubNames.machine)"))
         let order = LibraryOrder(to: prefs.libraryFolder, parts: libraryParts, zip: prefs.libraryZip), h = hub, now = clock()
         do {
             let r = try await Library.export(order, over: h, now: now) { p in Task { @MainActor in if self.libraryRun == run, case .running = self.libraryWork { self.libraryWork = .running(p) } } }

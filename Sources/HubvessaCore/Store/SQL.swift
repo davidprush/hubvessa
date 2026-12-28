@@ -23,9 +23,11 @@ struct Line {
 
 final class SQL {
     private var db: OpaquePointer?
-    init(_ path: String) throws {
-        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { throw HubError("The message store can't be opened at \(path).") }
-        sqlite3_busy_timeout(db, 5000)
+    /// Asked once a write has the database to itself, so a move never misses a message that was on its way.
+    var mayWrite: () throws -> Void = {}
+    init(_ path: String, readOnly: Bool = false) throws {
+        guard sqlite3_open_v2(path, &db, (readOnly ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE) | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { throw HubError("The message store can't be opened at \(path).") }
+        sqlite3_busy_timeout(db, 5000); if readOnly { return }
         try run("PRAGMA journal_mode=WAL"); try run("PRAGMA synchronous=FULL"); try run("PRAGMA foreign_keys=ON")
     }
     deinit { sqlite3_close_v2(db) }
@@ -49,7 +51,7 @@ final class SQL {
     /// Everything inside happens, or none of it.
     func together<T>(_ work: () throws -> T) throws -> T {
         try run("BEGIN IMMEDIATE")
-        do { let r = try work(); try run("COMMIT"); return r } catch { try? run("ROLLBACK"); throw error }
+        do { try mayWrite(); let r = try work(); try run("COMMIT"); return r } catch { try? run("ROLLBACK"); throw error }
     }
     private func broken() -> HubError { HubError("The message store reported a problem: \(String(cString: sqlite3_errmsg(db))).") }
 }

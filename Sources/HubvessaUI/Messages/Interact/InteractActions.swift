@@ -3,7 +3,7 @@ import SwiftUI
 import HubvessaCore
 
 extension AppModel {
-    /// What Strategist is doing in the open conversation. Nothing is claimed while HubMachine is away.
+    /// What the Coordinator is doing in the open conversation. Nothing is claimed while HubMachine is away.
     var working: Activity? { online ? doing[thread] : nil }
 
     func react(_ x: Message, _ emoji: String) {
@@ -44,7 +44,7 @@ extension AppModel {
             for _ in 0..<50 where !Task.isCancelled && online && loaded != "\(t)|\(limit)" { try? await Task.sleep(for: .milliseconds(100)) }
         }
         guard !Task.isCancelled, thread == t else { return }
-        guard snap.messages.contains(where: { $0.id == id }) else { say(online ? "The original message is not in this conversation any more" : "The original message can be shown when HubMachine is connected"); return }
+        guard snap.messages.contains(where: { $0.id == id }) else { say(online ? "The original message is not in this conversation any more" : "The original message can be shown when \(HubNames.machine) is connected"); return }
         if !shown.contains(where: { $0.id == id }) { showing = .all }
         try? await Task.sleep(for: .milliseconds(60)); guard !Task.isCancelled else { return }
         focus = id

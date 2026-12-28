@@ -23,7 +23,7 @@ extension WindowTests {
     func testTheSwitcherInEveryTheme() async throws { let m = try await polished(); m.switcher = SwitcherState(); try await drawn(m, "quickswitcher"); m.switcher = SwitcherState(query: "exp"); try await drawn(m, "quickswitcher-typed", [("", Self.sizes[0].1)]) }
     func testTheQueueInEveryTheme() async throws {
         let m = try await polished(); link.on = false; for t in ["Please start with the herb bed.", "And bring the new trellis along."] { m.typed = t; await m.deliver() }; XCTAssertEqual(m.outbox.items.count, 2); try await drawn(m, "offline-queue")
-        m.outbox.refuse(m.outbox.items[0].id, "HubMachine turned this message down."); try await drawn(m, "offline-queue-refused", [("", Self.sizes[2].1)])
+        m.outbox.refuse(m.outbox.items[0].id, "\(HubNames.machine) turned this message down."); try await drawn(m, "offline-queue-refused", [("", Self.sizes[2].1)])
     }
     func testThePinnedJumpInEveryTheme() async throws { let m = try await polished(); await m.refresh(); let p = m.snap.pinned.last!; try await drawn(m, "pinned-jump") { v in m.reveal(p); try await self.until("outlined", v) { m.focus == p.id }; try await self.settle(v, 14) } }
     func testExportInEveryTheme() async throws {

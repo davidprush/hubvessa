@@ -15,7 +15,7 @@ struct Receipt: Equatable {
         case .read: label = "Read"; icon = "eye"; time = x.read.map(short)
         case .replied: label = "Replied"; icon = "arrowshape.turn.up.left"; time = x.replied.map(short)
         }
-        help = [("Sent", x.sent), ("Stored on HubMachine", x.stored), ("Read by Strategist", x.read), ("Replied", x.replied)].compactMap { n, t in t.map { "\(n): \(Self.exact($0))" } }.joined(separator: "\n")
+        help = [("Sent", x.sent), ("Stored on \(HubNames.machine)", x.stored), ("Read by \(HubNames.bot)", x.read), ("Replied", x.replied)].compactMap { n, t in t.map { "\(n): \(Self.exact($0))" } }.joined(separator: "\n")
     }
     var text: String { time.map { "\(label) \($0)" } ?? label }
     static func exact(_ t: Double) -> String { Date(timeIntervalSince1970: t).formatted(Date.FormatStyle(locale: Locale(identifier: "en_US")).month(.abbreviated).day().year().hour().minute().second()).replacingOccurrences(of: "\u{202F}", with: " ") }

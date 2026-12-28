@@ -21,7 +21,7 @@ struct QueueLine: View {
         VStack(alignment: .trailing, spacing: 2) {
             HStack(spacing: 8) {
                 (Text(Image(systemName: q.refused != nil ? "exclamationmark.triangle" : going ? "arrow.up.circle" : "clock")).font(.system(size: 9, weight: .semibold)) + Text(" \(q.refused != nil ? "Not sent" : going ? "Sending…" : "Queued") · \(q.name) · \(When.time(q.queued))"))
-                    .font(p.label(10.5, .semibold)).foregroundStyle(q.refused != nil ? p.rd : p.am).lineLimit(1).help("Kept on this Mac until HubMachine has stored it")
+                    .font(p.label(10.5, .semibold)).foregroundStyle(q.refused != nil ? p.rd : p.am).lineLimit(1).help("Kept on this Mac until \(HubNames.machine) has stored it")
                 LineButton("Retry") { m.retry(q.id) }.disabled(going || m.flushing)
                 LineButton("Cancel") { m.cancel(q.id) }.disabled(going)
             }.frame(height: 20)

@@ -54,7 +54,7 @@ extension WindowTests {
         m.tab = .telemetry; await m.readTelemetry(); XCTAssertEqual(m.telemetry?.now.swap, 451 << 20); XCTAssertGreaterThan(m.peak, 451 << 20)
         m.tab = .rules; m.rulesPick.query = "labels"; XCTAssertEqual(m.rules(m.records!.rules!.standing).map(\.name), ["Both names on labels"]); await m.save("rules/rules.md")
         m.tab = .skills; m.skillsPick.query = "gauge"; XCTAssertEqual(m.skills.map(\.name), ["Morning rain check"]); m.skillsPick.query = ""; m.skillsPick.usedBy = "Checker"; XCTAssertEqual(m.skills.count, 2); await m.save(m.skill!.path)
-        m.askAbout("roadmap 2.1.0, Stage 2"); XCTAssertEqual(m.tab, .messages); XCTAssertEqual(m.thread, "strategist"); XCTAssertEqual(m.typed, "About roadmap 2.1.0, Stage 2: "); m.askAbout("roadmap 2.1.0, Stage 2"); XCTAssertEqual(m.typed, "About roadmap 2.1.0, Stage 2: ", "asking twice does not write it twice")
+        m.askAbout("roadmap 2.1.0, Stage 2"); XCTAssertEqual(m.tab, .messages); XCTAssertEqual(m.thread, HubNames.key); XCTAssertEqual(m.typed, "About roadmap 2.1.0, Stage 2: "); m.askAbout("roadmap 2.1.0, Stage 2"); XCTAssertEqual(m.typed, "About roadmap 2.1.0, Stage 2: ", "asking twice does not write it twice")
         XCTAssertNil(m.hubProblem); XCTAssertEqual(try fingerprint(root), before); XCTAssertEqual(try Data(contentsOf: folder.appending(path: "sources.json")), sources); XCTAssertEqual(try fingerprint(messages), kept); XCTAssertEqual(try hub.rev, rev, "asking only prepares a message; nothing is sent")
         for n in ["Garden-Roadmap-2.0.0.md", "2026-12-24.md", "history.jsonl", "reading-corner.md", "rules.md", "SKILL.md"] { let f = m.prefs.folder.appending(path: n), sum = try XCTUnwrap(m.saved.first { $0.name == n }?.sha256, n); XCTAssertEqual(try Checksum.of(file: f), sum) }
     }
@@ -65,7 +65,7 @@ extension WindowTests {
     }
     /// The helper from 0.2.0 does not know these requests. Messages keeps working and the tab says what to do.
     func testAnOlderHelperIsExplained() async throws {
-        struct Old: Hub { let inner: any Hub; func call(_ q: Request) async throws -> Reply { if [.hello, .sync, .send, .put, .get, .read, .flag, .search].contains(q.op) { return try await inner.call(q) }; throw HubError("HubMachine did not understand the request. Update hubvessactl there.") } }
+        struct Old: Hub { let inner: any Hub; func call(_ q: Request) async throws -> Reply { if [.hello, .sync, .send, .put, .get, .read, .flag, .search].contains(q.op) { return try await inner.call(q) }; throw HubError("\(HubNames.machine) did not understand the request. Update hubvessactl there.") } }
         let s = try store(); try Demo.fill(s, day: Demo.day); let m = AppModel(files: LocalFiles(folder.appending(path: "app")), connect: { _ in Old(inner: LocalHub(Service(s))) })
         await m.refresh(); m.tab = .rules; await m.lookAtHub(now: true); XCTAssertTrue(m.hubProblem!.contains("Update hubvessactl")); XCTAssertTrue(m.online); m.typed = "Still works"; await m.deliver(); XCTAssertNil(m.problem); XCTAssertEqual(m.shown.last?.body, "Still works")
     }

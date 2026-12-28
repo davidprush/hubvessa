@@ -1,5 +1,6 @@
 // A table whose rows can be chosen, and the frames the read-only tabs share.
 import SwiftUI
+import HubvessaCore
 
 struct Col { let title: String, part: CGFloat; init(_ t: String, _ p: CGFloat = 1) { title = t; part = p } }
 enum Cell { case name(String), text(String), tone(String, Tone), pill(String, Tone) }
@@ -86,7 +87,7 @@ struct Waiting: View {
     @ObservedObject var m: AppModel
     let title: String, text: String
     var body: some View {
-        if let t = m.hubProblem { Vacant("HubMachine could not show this", t) }
-        else { switch m.link { case .offline(let t): Vacant("HubMachine is not connected", t); case .looking: Vacant("Connecting to HubMachine", "This appears in a moment."); case .online: Vacant(m.records == nil ? "Reading from HubMachine" : title, m.records == nil ? "This appears in a moment." : text) } }
+        if let t = m.hubProblem { Vacant("\(HubNames.machine) could not show this", t) }
+        else { switch m.link { case .offline(let t): Vacant("\(HubNames.machine) is not connected", t); case .looking: Vacant("Connecting to \(HubNames.machine)", "This appears in a moment."); case .online: Vacant(m.records == nil ? "Reading from \(HubNames.machine)" : title, m.records == nil ? "This appears in a moment." : text) } }
     }
 }

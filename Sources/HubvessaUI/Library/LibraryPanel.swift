@@ -5,7 +5,7 @@ import HubvessaCore
 struct LibraryStrip: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        Pill(.accent, "EXPORT & LIBRARY"); Pill(.good, "READ-ONLY ON HUBMACHINE"); Pill(.plain, "SHA-256 CHECKED")
+        Pill(.accent, "EXPORT & LIBRARY"); Pill(.good, "READ-ONLY ON \(HubNames.machine.uppercased())"); Pill(.plain, "SHA-256 CHECKED")
         Spacer()
         Btn("Reveal in Finder") { m.revealLibrary() }.disabled(!m.libraryIsThere)
     }
@@ -16,7 +16,7 @@ struct LibraryPage: View {
         GeometryReader { g in
             HStack(spacing: 12) {
                 Fits("library, left") { VStack(spacing: 12) { LibraryOrderCard(m: m); LibraryChecks(m: m) } }.frame(width: (g.size.width - 12) * 0.58)
-                Fits("library, right") { VStack(spacing: 12) { LibraryTree(m: m); Panel("WHAT IT DOES") { VStack(alignment: .leading, spacing: 5) { line(.good, "It only reads. Nothing on HubMachine changes."); line(.good, "Every file is hashed again after it is written."); line(.good, "Keys, password files and hidden files are left out."); line(.good, "An earlier export you changed is put aside, not replaced.") } } } }
+                Fits("library, right") { VStack(spacing: 12) { LibraryTree(m: m); Panel("WHAT IT DOES") { VStack(alignment: .leading, spacing: 5) { line(.good, "It only reads. Nothing on \(HubNames.machine) changes."); line(.good, "Every file is hashed again after it is written."); line(.good, "Keys, password files and hidden files are left out."); line(.good, "An earlier export you changed is put aside, not replaced.") } } } }
             }
         }
     }
@@ -60,7 +60,7 @@ struct LibraryOrderCard: View {
     func tick(_ x: LibraryPart) -> some View { TickBox(x.title, on: m.libraryParts.contains(x)) { m.togglePart(x) } }
     var status: String {
         if case .running(let w) = m.libraryWork { return w.total > 0 ? "\(w.done) of \(w.total) · \(w.doing)" : w.doing }
-        if !m.online { return "HubMachine is not connected" }
+        if !m.online { return "\(HubNames.machine) is not connected" }
         return m.libraryLast.map { "Last export \((When.day($0.at).components(separatedBy: " · ").last ?? "").capitalized), \(When.time($0.at))" } ?? "No export yet"
     }
 }
@@ -88,7 +88,7 @@ struct LibraryChecks: View {
                     }
                     ForEach(c.groups) { g in row(g.name, (g.files > 1 ? "\(g.files) files · " : "") + When.size(g.bytes), g.ok ? "match" : "differs", g.ok ? .good : .bad) }
                 } }
-            } else if m.libraryProblem == nil { Para(m.libraryWork == .checking ? "Hashing every file again…" : "After an export, each file is read back and compared with its SHA-256. Verify existing export does the same later, without HubMachine.") }
+            } else if m.libraryProblem == nil { Para(m.libraryWork == .checking ? "Hashing every file again…" : "After an export, each file is read back and compared with its SHA-256. Verify existing export does the same later, without \(HubNames.machine).") }
         }
     }
     func row(_ a: String, _ b: String, _ c: String, _ t: Tone) -> some View {
@@ -109,8 +109,8 @@ struct LibraryTree: View {
         return r
     }
     var body: some View {
-        let r = Self.rows(m.libraryParts, threads: m.snap.threads.isEmpty ? ["strategist", "decisions", "daily-plan"] : m.snap.threads.map(\.id))
-        Panel("OFFLINE LIBRARY", "readable without HubMachine", fill: true) {
+        let r = Self.rows(m.libraryParts, threads: m.snap.threads.isEmpty ? [HubNames.key, "decisions", "daily-plan"] : m.snap.threads.map(\.id))
+        Panel("OFFLINE LIBRARY", "readable without \(HubNames.machine)", fill: true) {
             ScrollView { VStack(alignment: .leading, spacing: 0) {
                 text("\(LibraryOrder.name)/", true)
                 ForEach(Array(r.enumerated()), id: \.offset) { i, x in

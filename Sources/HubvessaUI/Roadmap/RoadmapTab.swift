@@ -11,7 +11,7 @@ private func tone(_ s: String) -> Tone { let s = s.lowercased(); return s.contai
 struct RoadmapSide: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("Read-only. To change the roadmap, send a message. Strategist updates it after you agree.") {
+        SideList("Read-only. To change the roadmap, send a message. \(HubNames.bot) updates it after you agree.") {
             Head("VERSIONS")
             ForEach(m.records?.roadmaps ?? []) { r in SideRow(lit: r.id == m.roadmap?.id) { m.roadmapPick = RoadmapPick(version: r.id, showing: m.roadmapPick.showing) } _: { Dot(.accent); Name(r.version); Spacer(minLength: 4); if r.id == m.records?.roadmaps.first?.id { Pill(.good, "current") } else { Note(When.short(r.changed).components(separatedBy: " ").prefix(2).joined(separator: " ")) } } }
             Head("PROJECTS")
@@ -42,7 +42,7 @@ struct RoadmapTab: View {
                     Panel("STAGES", "as written in \(r.version)", fill: true) { Rows([Col("Stage", 0.8), Col("Name", 1.4), Col("Status"), Col("Summary", 3)], r.stages, chosen: m.stage?.id) { m.roadmapPick.stage = $0.id } cells: { [.text($0.label), .name($0.title), .tone($0.status, tone($0.status)), .text($0.summary)] } }
                     projects(r)
                 default:
-                    Panel("VERSIONS", "\(m.records?.roadmaps.count ?? 0) on HubMachine", fill: true) { Rows([Col("Version"), Col("Title", 2), Col("Changed · \(When.zone)", 1.5), Col("Stages"), Col("Projects")], m.records?.roadmaps ?? [], chosen: r.id) { m.roadmapPick.version = $0.id } cells: { [.name($0.version), .text($0.title), .text(When.short($0.changed)), .text("\($0.stages.count)"), .text("\($0.projects.count)")] } }
+                    Panel("VERSIONS", "\(m.records?.roadmaps.count ?? 0) on \(HubNames.machine)", fill: true) { Rows([Col("Version"), Col("Title", 2), Col("Changed · \(When.zone)", 1.5), Col("Stages"), Col("Projects")], m.records?.roadmaps ?? [], chosen: r.id) { m.roadmapPick.version = $0.id } cells: { [.name($0.version), .text($0.title), .text(When.short($0.changed)), .text("\($0.stages.count)"), .text("\($0.projects.count)")] } }
                 }
             } right: {
                 let s = m.stage
@@ -51,9 +51,9 @@ struct RoadmapTab: View {
                     if let t = s?.summary, !t.isEmpty { Para(t).lineLimit(3) }
                 }
                 Panel("DONE CRITERION", "one line") { Para(s?.done.or("Not set yet. You give one line that says when this stage is done.") ?? "").lineLimit(3) }
-                Panel("VERSION NOTES", r.version, fill: true) { Bullets(r.notes, empty: "This version has no notes.") }
+                Panel("VERSION NOTES", r.version, fill: true) { Bullets(r.notes + (r.unread.map { ["Not shown here: " + $0.joined(separator: ", ")] } ?? []), empty: "This version has no notes.") }
             }
-        } else { Panel("ROADMAP", "read-only", fill: true) { Waiting(m: m, title: "No roadmap on HubMachine yet", text: "Strategist keeps it in hub/roadmap. It appears here as soon as a version is there.") } }
+        } else { Panel("ROADMAP", "read-only", fill: true) { Waiting(m: m, title: "No roadmap on \(HubNames.machine) yet", text: "\(HubNames.bot) keeps it in hub/roadmap. It appears here as soon as a version is there.") } }
     }
     func projects(_ r: Roadmap) -> some View {
         Panel("PROJECTS", "from roadmap \(r.version)", fill: true) { Rows([Col("Project", 1.2), Col("State"), Col("Last change"), Col("Next step", 2)], r.projects, chosen: m.roadmapPick.project) { m.roadmapPick.project = $0.id } cells: { [.name($0.name), .tone($0.state, .text), .text($0.changed), .text($0.next)] } }
@@ -79,4 +79,3 @@ struct StageCards: View {
     }
     func head(_ label: String, _ status: String) -> some View { HStack(spacing: 4) { Text(label.uppercased()).font(p.label(10.5, .semibold)).foregroundStyle(p.mu).fixedSize(); Spacer(minLength: 2); if !status.isEmpty { Pill(tone(status), String(status.prefix(12))) } } }
 }
-extension String { func or(_ t: String) -> String { isEmpty ? t : self } }

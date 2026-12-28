@@ -86,7 +86,7 @@ import SwiftUI
     func testOtherStatesDraw() async throws {
         for look in [Preferences.Look.dark, .light, .huddy] {
         link?.on = true; let m = try model(demo: true); m.drafts = Drafts(); m.setLook(look); await m.refresh(); let size = Self.sizes[2].1, end = look == .huddy ? "" : "-" + look.rawValue
-        m.typed = "This stays while HubMachine is away."; let f = folder.appending(path: "seed-list.csv"); try Data("seed".utf8).write(to: f); m.attach([f]); link.on = false; await m.deliver(); XCTAssertFalse(m.online); _ = try await picture(m, "state-not-connected" + end, size)
+        m.typed = "This stays while \(HubNames.machine) is away."; let f = folder.appending(path: "seed-list.csv"); try Data("seed".utf8).write(to: f); m.attach([f]); link.on = false; await m.deliver(); XCTAssertFalse(m.online); _ = try await picture(m, "state-not-connected" + end, size)
         m.tab = .settings; m.link = .offline(HubLink.explain("Host key verification failed.", "a-rather-long-name.local")); _ = try await picture(m, "state-settings-not-connected" + end, size); link.on = true
         for t in [HubvessaUI.Tab.planning, .view3D, .graph] { m.tab = t; _ = try await picture(m, "state-later-\(t == .view3D ? "3d-view" : t.rawValue)" + end, size) }
         m.tab = .messages; await m.refresh(); m.problem = nil; m.query = "planting"; m.found = try hub.search("planting"); _ = try await picture(m, "state-search" + end, size)

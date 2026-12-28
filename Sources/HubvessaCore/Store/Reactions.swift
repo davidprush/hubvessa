@@ -30,7 +30,7 @@ extension MessageStore {
     }
     /// Nil when there are none, so messages without any look the same to every version.
     func reactions(_ id: String) throws -> [Reaction]? {
-        let r = try sql.query("SELECT side,name,emoji,added FROM reactions WHERE message=? ORDER BY added,side", [.text(id)]) { Reaction(side: Side(rawValue: $0.text(0)) ?? .owner, name: $0.text(1), emoji: $0.text(2), added: $0.real(3)) }
+        let r = try sql.query("SELECT side,name,emoji,added FROM reactions WHERE message=? ORDER BY added,side", [.text(id)]) { Reaction(side: Side(stored: $0.text(0)), name: $0.text(1), emoji: $0.text(2), added: $0.real(3)) }
         return r.isEmpty ? nil : r
     }
 }

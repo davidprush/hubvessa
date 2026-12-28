@@ -28,8 +28,8 @@ struct FilesSide: View {
     @Environment(\.pal) private var p
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("Read-only view. Downloads copy a file to this Mac; nothing on HubMachine changes.") {
-            Head("HUBMACHINE · HUB STORE")
+        SideList("Read-only view. Downloads copy a file to this Mac; nothing on \(HubNames.machine) changes.") {
+            Head("\(HubNames.machine.uppercased()) · HUB STORE")
             SideRow(lit: m.folder.isEmpty) { m.pickFolder("") } _: { Name("Hub store"); Spacer(minLength: 4) }
             ForEach(m.tree, id: \.0.id) { f, deep in
                 SideRow(lit: m.folder == f.path) { m.pickFolder(f.path) } _: { Image(systemName: m.folder == f.path || m.folder.hasPrefix(f.path + "/") ? "chevron.down" : "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(p.native && m.folder == f.path ? .white : p.cy).frame(width: 9).padding(.leading, CGFloat(min(deep, 6)) * 11); Name(f.name); Spacer(minLength: 4); Note("\(f.count)") }
@@ -60,7 +60,7 @@ struct FilesTab: View {
                 if m.previewing { Panel("PREVIEW", m.looked?.file.name ?? "", fill: true) { preview } }
                 else {
                     Panel(m.hits == nil ? (m.folder.isEmpty ? "HUB STORE" : (m.folder as NSString).lastPathComponent.uppercased()) : "SEARCH", note, fill: true) {
-                        if m.shownFiles.isEmpty { Vacant(m.hits != nil ? "No matches" : "No files directly in this folder", m.hits != nil ? m.hits?.complete == false ? "Not every file could be looked at in time. Open a folder to search only there." : "Every word has to be in the file's name or its text." : m.tree.isEmpty ? "The hub store on HubMachine is empty." : "Choose a folder on the left.") }
+                        if m.shownFiles.isEmpty { Vacant(m.hits != nil ? "No matches" : "No files directly in this folder", m.hits != nil ? m.hits?.complete == false ? "Not every file could be looked at in time. Open a folder to search only there." : "Every word has to be in the file's name or its text." : m.tree.isEmpty ? "The hub store on \(HubNames.machine) is empty." : "Choose a folder on the left.") }
                         else if let h = m.hits { Rows([Col("Name", 2), Col("Folder", 1.4), Col("Match", 2.6)], h.hits, chosen: m.file) { x in Task { await m.pickFile(x.id) } } cells: { [.name($0.file.name), .text(($0.file.path as NSString).deletingLastPathComponent), .text($0.line)] } }
                         else { Rows([Col("Name", 2.6), Col("Kind", 0.9), Col("Size", 0.7), Col("Changed · \(When.zone)", 1.3), Col("SHA-256", 0.9)], m.shownFiles, chosen: m.file) { x in Task { await m.pickFile(x.path) } } cells: { f in [.name(f.name), .text(f.kind), .text(When.size(f.size)), .text(When.short(f.changed)), .text((f.sha256 ?? (m.looked?.file.path == f.path ? m.looked?.file.sha256 : nil)).map { $0.prefix(8) + "…" } ?? "on choosing")] } }
                     }

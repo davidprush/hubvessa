@@ -18,7 +18,7 @@ public enum Transfer {
             let d = try h.read(upToCount: piece) ?? Data(), last = d.isEmpty || at + d.count >= size
             var q = Request(.put); q.id = id; q.name = name; q.offset = at; q.data = d; q.sha256 = last ? sum : nil
             if let a = try await hub.call(q).attachment { guard a.sha256 == sum else { throw HubError("\(name) did not arrive intact. Send it again.") }; return a }
-            guard !last else { throw HubError("HubMachine did not confirm \(name). Send it again.") }
+            guard !last else { throw HubError("\(HubNames.machine) did not confirm \(name). Send it again.") }
             at += d.count
         }
     }

@@ -22,7 +22,9 @@ printf 'APPL????' > "$app/Contents/PkgInfo"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp LICENSE NOTICE "$app/Contents/Resources/"
 cp -R LICENSES "$app/Contents/Resources/LICENSES"
-cp README.md "$app/Contents/Resources/README.md"
+cp README.md OPEN-ANYWAY.md "$app/Contents/Resources/"
+# An edition with other names carries them here; without a file it is HubMachine and Strategist until a hub says otherwise.
+if [[ -n "${HUBVESSA_PROFILE:-}" ]]; then cp "$HUBVESSA_PROFILE" "$app/Contents/Resources/profile.json"; chmod 644 "$app/Contents/Resources/profile.json"; fi
 span="libswiftCompatibilitySpan.dylib"
 for exe in "$app/Contents/MacOS/Hubvessa" "$app/Contents/Helpers/hubvessactl"; do
   strip -S -x "$exe"
@@ -49,7 +51,7 @@ codesign --verify --deep --strict --verbose=2 "$app"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 cp -R "$app" "$stage/"
-cp README.md LICENSE NOTICE "$stage/"
+cp README.md OPEN-ANYWAY.md LICENSE NOTICE "$stage/"
 cp -R LICENSES "$stage/LICENSES"
 ln -s /Applications "$stage/Applications"
 hdiutil create -volname Hubvessa -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$dist/Hubvessa.dmg"

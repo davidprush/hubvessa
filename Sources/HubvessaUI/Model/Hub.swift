@@ -13,7 +13,7 @@ extension AppModel {
     func lookAtHub(now: Bool = false) async {
         guard tab.reads, online else { return }
         let t = clock().timeIntervalSince1970
-        if tab == .planning { await loadPlanning() }
+        if tab == .planning { await loadPlanning() }; if tab == .projects { await loadBoard() }
         if tab == .telemetry || tab == .view3D || tab == .graph { await readTelemetry() }
         if tab == .view3D || tab == .graph { for f in ["", "projects", "roadmap"] where listings[f] == nil { var q = Request(.list); q.path = f; if let l = await ask(q)?.listing { listings[f] = l } } }
         if tab == .files { if listings[""] == nil || now { await openFolder(folder) } }
@@ -32,7 +32,7 @@ extension AppModel {
             return nil
         }
     }
-    func forgetHub() { records = nil; mark = nil; recordsAt = 0; hubProblem = nil; listings = [:]; folder = ""; file = nil; looked = nil; hits = nil; telemetry = nil; historyFound = nil; proposals = []; targets = []; texts = [:]; stage4 = false }
+    func forgetHub() { records = nil; mark = nil; recordsAt = 0; hubProblem = nil; listings = [:]; folder = ""; file = nil; looked = nil; hits = nil; telemetry = nil; historyFound = nil; proposals = []; targets = []; texts = [:]; stage4 = false; roster = nil; botInfo = nil; board = nil }
 
     /// Copies a file from the hub to this Mac's download folder and checks its SHA-256. Nothing on HubMachine changes.
     func save(_ path: String) async {
@@ -55,9 +55,9 @@ extension AppModel {
     }
     private func failed(_ n: String, _ e: any Error) { dialog = Dialog(title: "\((n as NSString).lastPathComponent) was not saved", text: e.localizedDescription, ok: "OK", single: true, action: nil) }
 
-    /// Opens the conversation with Strategist with the subject filled in. Nothing is sent until Send is pressed.
+    /// Opens the conversation with the Coordinator with the subject filled in. Nothing is sent until Send is pressed.
     func askAbout(_ what: String) {
-        open("strategist"); showing = .all; tab = .messages
+        open(HubNames.key); showing = .all; tab = .messages
         let line = "About \(what): "; if !typed.contains(line) { typed = typed.isEmpty ? line : typed + "\n" + line }
     }
 }

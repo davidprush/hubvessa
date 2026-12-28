@@ -21,13 +21,13 @@ extension AppModel {
             // Helpers before 1.0.0 search words only, so their answer, or what is loaded here, is narrowed on this Mac.
             var seen = Set<String>(); let here = q.isEmpty ? (snap.messages + snap.pinned).sorted { $0.seq > $1.seq } : a.found ?? []
             found = here.filter { m in seen.insert(m.id).inserted && k.allSatisfy { $0.matches(m) } }
-            searchNote = q.isEmpty ? "Only the messages loaded here were looked through. Update hubvessactl on HubMachine to search all of them." : nil
-        } catch { if !Task.isCancelled { found = nil; problem = "Search needs HubMachine. \(error.localizedDescription)" } }
+            searchNote = q.isEmpty ? "Only the messages loaded here were looked through. Update hubvessactl on \(HubNames.machine) to search all of them." : nil
+        } catch { if !Task.isCancelled { found = nil; problem = "Search needs \(HubNames.machine). \(error.localizedDescription)" } }
     }
     func toggle(_ k: SearchKind) { if kinds.remove(k) == nil { kinds.insert(k) }; search() }
     func clearSearch() { searchTask?.cancel(); query = ""; kinds = []; found = nil; searchNote = nil }
     /// ⌘F. The field takes the keyboard as soon as it is on screen.
-    func askToSearch() { switcher = nil; tab = .messages; if online { searchWanted = true } else { say("Search needs HubMachine to be connected") } }
+    func askToSearch() { switcher = nil; tab = .messages; if online { searchWanted = true } else { say("Search needs \(HubNames.machine) to be connected") } }
 
     /// Scrolls to a message anywhere in the store and outlines it for a moment, opening its conversation and loading older messages when needed.
     func reveal(_ m: Message) { reveal(m.id, in: m.thread) }
@@ -48,8 +48,8 @@ extension AppModel {
 
     // MARK: ↑
 
-    /// What ↑ answers: Strategist's newest message, or the newest one there is.
-    var latest: Message? { let m = snap.messages.filter { $0.thread == thread }; return m.last { $0.from == .strategist } ?? m.last }
+    /// What ↑ answers: the Coordinator's newest message, or the newest one there is.
+    var latest: Message? { let m = snap.messages.filter { $0.thread == thread }; return m.last { $0.from == .bot } ?? m.last }
     /// ↑ in an empty composer starts a reply to the newest message; from the conversation it goes to the composer. In text it moves the cursor as always.
     func composeUp(typing: Bool, inText: Bool) -> Bool {
         guard tab == .messages, dialog == nil, lightbox == nil, switcher == nil, sending == nil, typing || !inText else { return false }

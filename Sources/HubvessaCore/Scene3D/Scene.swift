@@ -76,7 +76,7 @@ public struct SpaceScene: Equatable, Sendable {
 
 /// Where the 3D view gets what it draws. All of it is already read for the other tabs.
 public struct SceneInput: Sendable {
-    public var records: Records?, telemetry: Telemetry?, messages: [Message] = [], thisMac: String, host = "HubMachine"
+    public var records: Records?, telemetry: Telemetry?, messages: [Message] = [], thisMac: String, host = HubNames.machine
     public init(records: Records?, telemetry: Telemetry?, messages: [Message], thisMac: String) { self.records = records; self.telemetry = telemetry; self.messages = messages; self.thisMac = thisMac }
 }
 
@@ -132,7 +132,7 @@ public enum SceneBuilder {
         }
         // Bots: whoever writes in Messages besides the owner, and whoever records history, except the owner and HubMachine.
         var bots: [String] = []
-        for m in i.messages where m.from == .strategist && !bots.contains(m.name) { bots.append(m.name) }
+        for m in i.messages where m.from == .bot && !bots.contains(m.name) { bots.append(m.name) }
         for e in i.records?.history ?? [] where !e.by.isEmpty && e.by != i.host && !bots.contains(e.by) && !(i.messages.contains { $0.from == .owner && $0.name == e.by }) { bots.append(e.by) }
         for (k, b) in bots.prefix(4).enumerated() {
             let at = ring(min(bots.count, 4), radius: 5.4, from: -.pi * 0.64, to: -.pi * 0.36, y: 0.9)[k]

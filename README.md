@@ -1,310 +1,146 @@
 # Hubvessa
 
-A native macOS app for texting with Strategist through HubMachine and for looking at the plan, the files and the builds there, without a browser. It runs on any Apple Silicon Mac with macOS 15 or later.
+Native macOS command center and local-first messaging hub for coordinating AI bots, roadmaps, daily plans, projects, and terminal sessions across your Apple Silicon Macs.
 
-Current version: 1.2.0, build 18.
+![Version](https://img.shields.io/github/v/release/davidprush/hubvessa?label=Version)
+![Platform](https://img.shields.io/badge/Platform-macOS%2015%2B%20Apple%20Silicon-0A84FF)
+![Stack](https://img.shields.io/badge/Stack-Swift%206%20%7C%20SwiftUI-F05138)
+![License](https://img.shields.io/github/license/davidprush/hubvessa?label=License)
 
-![Hubvessa 1.2.0, Terminal tab in Dark, with prompt signs, ligatures and a made-up session](docs/screenshots/v120-terminal-dark.png)
+![Hubvessa Messages with bot roster and interactive question card (Dark)](docs/screenshots/hero-messages-dark.png)
 
-The screenshots use made-up sample data only. Those that start with `v120-` show 1.2.0. Earlier screenshots stay below for the tabs that 1.2.0 did not change.
+## At a Glance
 
-**HubMachine** is the name used here for the always-on Mac that keeps the messages and the project files, and **Strategist** is the assistant that reads and answers them from a shell there. Both are placeholders; you choose the real address and account in Settings, Connection.
+| Field | Value |
+| :--- | :--- |
+| **Current Release** | `v2.0.0` |
+| **Platform** | macOS 15+ (Apple Silicon / `arm64`) |
+| **Stack** | Swift 6.2, SwiftUI, AppKit, Metal, CoreText, SQLite (zero third-party packages) |
+| **CLI Helper** | `hubvessactl` (bundled in `Hubvessa.app/Contents/Helpers/hubvessactl`) |
+| **Local Data Path** | `~/Hubvessa/` (store: `~/Hubvessa/store`, hub files: `~/Hubvessa/hub`) |
+| **License** | MIT (`LICENSE`, `NOTICE`, `LICENSES/`) |
 
-This is 1.2.0. The Terminal tab draws the signs of prompts such as Powerlevel10k from the Nerd Fonts on this Mac, shows programming ligatures on the cell grid, and lets you add, rename and delete terminal sessions. Local zsh and HubMachine SSH stay, and cannot be deleted. A Terminal tab sits between Messages and Roadmap, and Send to Terminal on a code card puts that block at the prompt without running it. Messages and Settings work; Roadmap, Today, History, Files, Telemetry, Rules and Skills can be viewed, searched and downloaded; the 3D Metal view and the Graph show the fleet, projects, processes and how they relate, read-only; and Planning lets you propose edits to the roadmap and daily plans, which are written only after you approve them. Everything in it can be exported to a folder that you can read without the app and without HubMachine.
+## Why Hubvessa
 
-## Contents
-
-- [Features](#features)
-- [Requirements](#requirements)
-- [How it works](#how-it-works)
-- [Reactions, replies and what Strategist is doing](#reactions-replies-and-what-strategist-is-doing)
-- [Terminal](#terminal)
-- [Messages while HubMachine is away](#messages-while-hubmachine-is-away)
-- [Search, pins and keys](#search-pins-and-keys)
-- [Your library as files](#your-library-as-files)
-- [The read-only hub](#the-read-only-hub)
-- [Screenshots](#screenshots)
-- [Themes](#themes)
-- [Set up HubMachine](#set-up-hubmachine)
-- [Set up a desk Mac](#set-up-a-desk-mac)
-- [For Strategist](#for-strategist)
-- [Build and test](#build-and-test)
-- [Repository layout](#repository-layout)
-- [License](#license)
+Working with multiple AI assistants across several Macs usually means juggling browser tabs, scattered chat logs, and ad-hoc markdown files. Hubvessa replaces that sprawl with a single native macOS app backed by one Mac acting as your hub (`HubMachine`). Messages, attachments, roadmaps, daily plans, project proofs, rules, skills, and append-only history live on your own machine in plain Markdown, JSONL, and SQLite—searchable offline, exportable with SHA-256 manifests, and portable between Macs without cloud lock-in.
 
 ## Features
 
-- **Messages** with replies, attachments, decisions, search, reactions, replies to one message, and a state for each message.
-- **Terminal**: a tab between Messages and Roadmap with a real terminal, Local zsh or HubMachine SSH, and Send to Terminal on every code card, which puts the block at the prompt and never runs it. Prompt signs such as those of Powerlevel10k are drawn from the Nerd Fonts on this Mac, programming ligatures stay on the cell grid, and sessions can be added, renamed and deleted. Local zsh and HubMachine SSH can be renamed and never deleted.
-- **Read when looked at:** opening a conversation, coming back to Messages or to the front, and a reply that arrives while it is being looked at mark the open conversation read. Other conversations keep their unread badges. The Mark read button stays.
-- **Own the library**: export everything to a folder you can read without the app and without HubMachine, with a SHA-256 for every file.
-- **Search filters, pinned-message jump, decision receipts, a quick switcher, and an offline compose queue.**
-- **A read-only hub**: Roadmap, Today, History, Files, Telemetry, Rules and Skills, with checked downloads.
-- **3D view and Graph**, drawn with Metal, of machines, projects and how they relate.
-- **Planning**: propose an edit to a plan. It is written only after you approve it.
-- **Your own SSH key** for the link. Nothing listens on the network, and no background service is installed.
-- **No model** runs in the app or on HubMachine.
-
-## Requirements
-
-Two Macs with Apple Silicon and macOS 15 or later: one that stays on and keeps the messages, with Remote Login turned on, and the one you sit at. No administrator password is needed for the app.
-
-## How it works
-
-1. The app opens one SSH connection to HubMachine with this Mac's own key and starts `hubvessactl serve` there. It ends when the app disconnects.
-2. `hubvessactl` keeps the messages in `~/Hubvessa/store`: `messages.sqlite` for text and delivery times, and `attachments/` for files.
-3. Strategist reads and answers with the same `hubvessactl` from a shell on HubMachine.
-4. The app looks for changes every 4 seconds and shows them in the thread.
-
-Nothing listens on the network for Hubvessa, the app installs no background service, and no model runs on HubMachine.
-
-Strategist can be woken as soon as a message is stored, by a LaunchAgent named `com.hubvessa.webhook-wake` that is set up on HubMachine separately. `hubvessactl status` has a `wake` line that says whether it is loaded, and the Messages tab shows the same. Without it, messages wait until Strategist looks.
-
-Under each of your messages the app shows how far it has come. Point at it to see every exact time.
-
-| Shown | State in the store | Meaning |
-| --- | --- | --- |
-| Sending… | sent | on its way from this Mac, not yet confirmed |
-| Sent | stored | HubMachine has it |
-| Read | read | Strategist marked it read, with the time |
-| Replied | replied | Strategist answered it, with the time |
-
-If HubMachine can't be reached, a message you send is queued; see below.
-
-## What a message can hold
-
-- Markdown: headings, bold, italic, strikethrough, bullet, numbered and task lists, `code`, tables, quotes, rules and links. Line breaks stay as typed. Only web and mail links can be clicked, and nothing is loaded from the web.
-- Code between ``` lines gets a card with its language, Wrap or Scroll, and a button that copies exactly the code. Zsh, Bash, Swift, JSON, Python, Markdown and diffs are coloured.
-- Pictures (PNG, JPEG, HEIC, WebP, GIF, TIFF) are shown three across below the text, with `+N` for the rest. Click one to see it large; zoom by pinching or with ⌘+, ⌘− and ⌘0, use ← and → for the others, and press Save to download it with its SHA-256 checked.
-- ⌘V in Messages attaches a copied picture or files copied in Finder. Copied text is pasted as text.
-
-## Reactions, replies and what Strategist is doing
-
-- Point at a message, or click the line under it, for 👍, 👎, ❤️ and Reply. The same is in the right-click menu. Reactions are shown below the message with their number; yours are outlined, and a click adds or takes back your own.
-- Reply puts a bar with the quoted line above the composer. × or Esc takes it away, and it is kept with what you typed when you quit. Any message in the conversation can be answered, also your own. In the thread, click the quoted line to go to the original, which is outlined for a moment; older messages are loaded when needed.
-- "Strategist is working…" appears at the end of the conversation while Strategist says so. It ends when Strategist stores a message there, and by itself after 10 minutes unless another time was given.
-
-A reaction does not wake Strategist and does not mark a message as read.
-
-## Terminal
-
-The tab between Messages and Roadmap is a real terminal in Hubvessa's own colours. Local zsh runs `/bin/zsh -l` on this Mac; HubMachine SSH runs `ssh` with the address, the account and the key from Settings, Connection. These two are always there and can't be deleted. A shell starts when the tab is first opened and goes on while you look at other tabs.
-
-- Send to Terminal on a code card opens the tab with that block at the prompt. It is put there as a marked paste without a return, so nothing runs until you press Return. Line breaks at the end and control characters are left out; the side list says when there were any of the latter.
-- The block waits while a command runs, and until the prompt says that it takes marked pastes, which zsh and newer versions of bash do. The bash 3.2 that comes with macOS does not, so a block is never put there; copy it instead.
-- If something is already typed at the prompt, that line is given up first, as ⌃C does, so the block never joins it.
-- Clear Prompt takes the block away without running it. Back to message goes to the message it came from.
-- + Local adds another zsh, and + SSH another ssh session, to the address in Settings, Connection or to a host you name. The pencil renames a session: Return keeps the name, Esc leaves the old one. The bin deletes a session that was added, ends its shell, and asks first when a command still runs there. The list is kept in `terminals.json` with the app's other files.
-- One shell runs at a time. Changing to another session ends the one you leave, and asks first when a command still runs there. A block that has not been run goes along. Reset Shell and quitting end the shell and what runs in it without asking.
-- Programs can't read or change the clipboard. The last 5000 lines are kept, in memory only. The mouse selects text; programs don't receive it.
-- The signs of prompts such as Powerlevel10k come from the Nerd Fonts on this Mac. The first of MesloLGS, JetBrainsMono, Hack and FiraCode that is there also draws the text, and the others and Symbols Nerd Font stand behind it. Without one the text is in SF Mono, separators are still drawn, common signs become macOS symbols, and the rest a dot.
-- `->` `<-` `=>` `<=` `>=` `==` `!=` `===` and `!==` are shown as one sign over the same places. A font's own ligatures are used when it has them. The text itself does not change: copying gives the characters that were typed, and the cursor shows them one by one.
-- Text on a coloured segment turns black or white when its own colour could hardly be read there.
-
-## Messages while HubMachine is away
-
-A message sent without a connection is kept on this Mac in `outbox.json`, with copies of its files, and shown in the conversation as Queued. It survives quitting. When HubMachine answers again the messages go out by themselves, oldest first, and each is stored once, also when an answer was lost on the way.
-
-Retry looks for HubMachine at once. Cancel takes a message out of the queue and puts its words back in the composer. If HubMachine turns one down, it stays with the reason, and the others go on.
-
-## Search, pins and keys
-
-- Code, Images, Decisions, Questions and Pinned under the search field narrow a search. They work with words or alone, and several together must all match.
-- Click a pinned message to scroll to it. It is outlined for a moment, its conversation is opened, and older messages are loaded when needed.
-- A code card for a shell shows `sha256:` and the first eight characters of the SHA-256 of exactly what Copy paste block copies. Point at it for the whole hash. Copied is shown only when the clipboard holds just that.
-- A message marked as a decision carries a receipt: recorded, approved, declined, open or answered, with the exact time, who wrote it, and the versions and commits it names. A line such as `Status: approved` says it outright. Otherwise a question is open until it is answered, and only words at the start, such as "Approved" or "Not approved", count. The Decisions conversation lists all receipts at the side.
-
-| Keys | What they do |
-| --- | --- |
-| ⌘1, ⌘2 | Messages, Terminal |
-| ⌘K | go to a tab, a conversation, a pinned message or an action by typing part of its name. While the terminal has the keyboard it clears the terminal, and ⇧⌘K opens this |
-| ⌘F | search messages |
-| ⇧⌘P | next pinned message |
-| ⇧⌘E | export the library |
-| ↑ | in an empty composer, reply to the newest message; from the conversation, go to the composer. In text it moves the cursor |
-
-## Your library as files
-
-Settings, Export & Library, or ⇧⌘E, copies everything to `Documents/Hubvessa Library`, or a folder you choose:
-
-```
-index.html, INDEX.md            start here
-manifest.json                   what the export holds
-SHA256SUMS.txt                  every other file with its SHA-256
-messages/NAME.md                one page for each conversation
-messages/messages.json, .sqlite the same as data
-attachments/
-plans/ roadmap/ projects/ history/ skills/ rules/ scripts/
-```
-
-- Each part can be left out, and a ZIP can be made beside the folder.
-- Every file is read back and compared with its SHA-256 before the export is put in place. Verify existing export does it again whenever you like, without HubMachine; so does `shasum -a 256 -c SHA256SUMS.txt` in the folder.
-- It only reads HubMachine. An earlier export is replaced only when it is unchanged; one you added to is put aside with the time in its name. A folder with anything else in it is refused.
-- Files from the hub that hold a private key are left out and listed. Messages are exported as they are, so treat the folder like the messages themselves.
-
-## Pictures on this Mac
-
-Each picture is fetched once and kept in `~/Library/Caches/app.hubvessa.Hubvessa/pictures`, 512 MB at most. In memory, small copies take 32 MB at most.
-
-## The read-only hub
-
-The app asks `hubvessactl` for these files and never changes one. They sit in `~/Hubvessa/hub` on HubMachine, and Strategist keeps them.
-
-| Tab | Read from |
-| --- | --- |
-| Roadmap | `hub/roadmap/*roadmap*-1.2.3.md`, newest version first |
-| Today | `hub/plans/daily/2026-01-31.md` |
-| History | `hub/history/*.jsonl`, messages marked as decisions, and the build records |
-| Files | everything in `hub`, and the folders named in `sources.json` |
-| Telemetry | macOS's own counters on HubMachine, the build records, soak logs, and one swap reading a minute while an app is connected, kept in `~/Hubvessa/telemetry` |
-| Rules | `hub/rules/rules.md` |
-| Skills | `hub/skills/NAME/SKILL.md`, with `CHANGES.md` beside it, and `hub/skills/proposals.md` |
-
-`~/Hubvessa/sources.json` is optional and says what else on HubMachine to read:
-
-```json
-{ "folders": [{ "name": "archive", "path": "/path/to/archive" }], "jobs": "/path/to/job-records", "soaks": ["/path/to/logs"], "desks": ["Left desk"] }
-```
-
-- `jobs` is a folder with one `ID.json` per job (`command`, `cwd`, `started`, `pid`), and `ID.exit` and `ID.log` when it has ended. A job counts as failed when its log ends with failed tests. Only the project's folder name, the kind of job, times and result are shown; commands stay on HubMachine.
-- `soaks` are folders where files with "soak" in their name are looked for, two levels deep.
-- `desks` are names only. Desk Macs are not read: that would need something installed there. The app reads the Mac it runs on by itself.
-
-Hidden files, keys, password files and anything outside these folders are never listed or sent. A download is kept only when its SHA-256 matches HubMachine's.
-
-### How the files are written
-
-Roadmap: `## Stages` with `### Stage 1 · Name`, lines such as `Status:`, `Summary:`, `Depends on:`, `Changes data:`, `Models needed:`, `Done when:`, and bullets; `## Projects` with a table of project, state, last change and next step; `## Notes` with bullets.
-
-Day: `## Plan` with `- [ ] Text · high` or `- [x] Text · done 8:05 AM`; `## Decisions waiting`, `## Waiting on Strategist` and `## Log` with bullets; `## Note`.
-
-History, one line per entry: `{"when":"2026-01-31T09:00:00-05:00","project":"Name","kind":"decision","event":"What happened","by":"Who","text":"More","links":["Roadmap 1.2.3"]}`
-
-Rules: `## Hard rule` with `Rule:` and `Why:`; tables under `## Standing rules`, `## Approval gates`, `## Deny rules` and `## Who may approve`.
-
-Skill: a heading of `title`, `description`, `library`, `used by`, `changed`, `changed by` and `version` between `---` lines, then the text.
-
-`Sources/HubvessaCore/Hub/HubDemo.swift` writes a made-up example of each.
+- **First-Run Guided Hub Setup & Portable Hub Moves:** Create a new hub on this Mac or a dedicated always-on Mac in one flow, and move your hub between Macs later with per-file SHA-256 verification, 14/30/90-day read-only retention on the old host, and cut-connection safety.
+- **Native Messaging & Interactive Question Cards:** Multi-thread messaging (`Strategist`, `Decisions`, `Daily plan`) with bot roster and role badges, `@` bot mentions, `/` skill triggers, Markdown rendering, syntax-highlighted code cards, inline image viewer, reactions, quoted replies, read receipts, full-text search, and offline queueing.
+- **Projects & Opt-In Habits (`2.0.0`):** Track project goals, done criteria, verifiable checks with proof, corrections, weekly reviews, and scripts—plus 12 optional workflow habits (all off by default).
+- **Dual Bot Access Modes (`Settings → Hub & Bots`):** Expose 18 scoped MCP hub tools over local/Tailscale loopback with a dedicated bearer key and no shell access, or enable full SSH shell access separately (off by default on new hubs).
+- **Native Terminal with Nerd Fonts & Ligatures:** Built-in `Local zsh` and `HubMachine SSH` sessions with custom sessions, Nerd Font fallback chains, programming ligatures, and safe bracketed-paste handoff from Messages code cards (never auto-executes).
+- **14-Tab Operations Workspace:** `Messages`, `Terminal`, `Roadmap`, `Planning`, `Today`, `History`, `Files`, `Telemetry`, `3D view` (Metal), `Graph`, `Rules`, `Skills`, `Projects`, and `Settings`, with `System` (macOS Light/Dark), `HUDdy`, and `HUDdy Slate` themes.
+- **Forgiving Markdown & Own-Your-Library Exports:** Tolerant parsers for versioned roadmaps and daily plans, plus verified library exports with `SHA256SUMS.txt`.
 
 ## Screenshots
 
-| Terminal, Dark, 1.2.0 | Terminal, Light, 1.2.0 |
-| --- | --- |
-| ![Terminal, Dark, 1.2.0](docs/screenshots/v120-terminal-dark.png) | ![Terminal, Light, 1.2.0](docs/screenshots/v120-terminal-light.png) |
+| Projects (Light) | Hub & Bots (Dark) |
+| :---: | :---: |
+| ![Projects tab in Light mode](docs/screenshots/projects-light.png) | ![Settings Hub and Bots in Dark mode](docs/screenshots/hub-bots-dark.png) |
 
-| Sessions, Dark | Sessions, Light |
-| --- | --- |
-| ![Sessions with prompt signs and ligatures, Dark](docs/screenshots/v120-sessions-dark.png) | ![Sessions with prompt signs and ligatures, Light](docs/screenshots/v120-sessions-light.png) |
+| Move Hub (Light) | Native Terminal (Dark) |
+| :---: | :---: |
+| ![Move Hub with SHA-256 verification in Light mode](docs/screenshots/hub-move-light.png) | ![Native Terminal tab in Dark mode](docs/screenshots/terminal-dark.png) |
 
-| Rename a session, Dark | Rename a session, Light |
-| --- | --- |
-| ![Rename a session, Dark](docs/screenshots/v120-sessions-rename-dark.png) | ![Rename a session, Light](docs/screenshots/v120-sessions-rename-light.png) |
+| Roadmap Board (Light) |
+| :---: |
+| ![Roadmap Board in Light mode](docs/screenshots/roadmap-light.png) |
 
-| Terminal, Dark, 1.1.0 | Terminal, Light, 1.1.0 |
-| --- | --- |
-| ![Terminal, Dark, 1.1.0](docs/screenshots/v110-terminal-dark.png) | ![Terminal, Light, 1.1.0](docs/screenshots/v110-terminal-light.png) |
+## Requirements & Installation
 
-| Send to Terminal on a code card | A block staged from Messages |
-| --- | --- |
-| ![Send to Terminal on a code card, Dark](docs/screenshots/v110-messages-handoff-dark.png) | ![A block staged from Messages, Dark](docs/screenshots/v110-terminal-staged-dark.png) |
+- **Requirements:** Apple Silicon Mac (`arm64`) running **macOS 15.0 or later**.
+- **Install from Release DMG:**
+  1. Download `Hubvessa-2.0.0-public.dmg` and `SHA256SUMS` from [GitHub Releases](https://github.com/davidprush/hubvessa/releases/latest).
+  2. Verify the checksum before opening:
+     ```bash
+     shasum -a 256 -c SHA256SUMS --ignore-missing
+     ```
+  3. Open the DMG and drag `Hubvessa.app` into `/Applications`. Because the public DMG is ad-hoc signed rather than notarized, see `OPEN-ANYWAY.md` if macOS Gatekeeper prompts on first launch.
+- **Build from Source:**
+  ```bash
+  git clone https://github.com/davidprush/hubvessa.git
+  cd hubvessa
+  swift build -c release
+  swift test
+  ```
 
-| A block staged from Messages, Light | Send to Terminal on a code card, Light |
-| --- | --- |
-| ![A block staged from Messages, Light](docs/screenshots/v110-terminal-staged-light.png) | ![Send to Terminal on a code card, Light](docs/screenshots/v110-messages-handoff-light.png) |
+## Quick Start & Usage
 
-| Messages, Dark | Messages, Light |
-| --- | --- |
-| ![Messages, Dark](docs/screenshots/v100-conversation-dark.png) | ![Messages, Light](docs/screenshots/v100-conversation-light.png) |
+Run the bundled CLI helper's built-in end-to-end self-check (creates a temporary isolated hub, verifies setup, messaging, question cards, bot roles, project checks, and a full move-away/move-back SHA-256 round trip without touching `~/Hubvessa`):
 
-| Export and library, Dark | Export and library, Light |
-| --- | --- |
-| ![Export and library, Dark](docs/screenshots/v100-export-dark.png) | ![Export and library, Light](docs/screenshots/v100-export-light.png) |
-
-| Search filters | Decision receipts |
-| --- | --- |
-| ![Search filters, Dark](docs/screenshots/v100-search-filters-dark.png) | ![Decision receipts, Dark](docs/screenshots/v100-decision-receipts-dark.png) |
-
-| Quick switcher | Offline queue |
-| --- | --- |
-| ![Quick switcher, Dark](docs/screenshots/v100-quickswitcher-dark.png) | ![Offline queue, Dark](docs/screenshots/v100-offline-queue-dark.png) |
-
-| Pinned message, Light | Earlier Messages, Dark |
-| --- | --- |
-| ![Pinned message, Light](docs/screenshots/v100-pinned-jump-light.png) | ![Messages, Dark, 0.6.0](docs/screenshots/v060-messages-dark.png) |
-
-| Planning, 0.6.0 | Roadmap, 0.6.0 |
-| --- | --- |
-| ![Planning, Dark](docs/screenshots/v060-planning-dark.png) | ![Roadmap, Light](docs/screenshots/v060-roadmap-light.png) |
-
-| Graph | Settings |
-| --- | --- |
-| ![Graph, Dark](docs/screenshots/dark-09-graph.png) | ![Settings, Dark](docs/screenshots/dark-12-settings.png) |
-
-## Themes
-
-Settings, Appearance offers System (default), Dark, Light, HUDdy and HUDdy Slate. System follows macOS and uses only Dark or Light. Dark and Light use macOS's blurred materials, so the desktop shows through softly; Reduce Transparency in macOS makes them solid.
-
-## Set up HubMachine
-
-Turn on Remote Login there, and allow the desk Mac's public key for the account that keeps the messages. Then, from the source folder:
-
-```sh
-scripts/build_dmg.sh && scripts/install_store.sh
+```bash
+/Applications/Hubvessa.app/Contents/Helpers/hubvessactl --self-check
 ```
 
-A built app also carries the helper at `Hubvessa.app/Contents/Helpers/hubvessactl`. Copy it to `~/Hubvessa/bin/` and run `~/Hubvessa/bin/hubvessactl init`. Keep `~/Hubvessa` on an APFS disk, because approvals need it, and use only one version of the helper at a time.
+Expected output:
 
-## Set up a desk Mac
-
-1. Download `Hubvessa-1.2.0-public.dmg` and `SHA256SUMS.txt` from the [latest release](../../releases), and check them with `shasum -a 256 -c SHA256SUMS.txt`. Open the DMG and drag Hubvessa to Applications. The app is signed ad hoc and not notarized, so the first time, open it from System Settings, Privacy & Security.
-2. In Settings, Connection, choose Find and pick HubMachine, or choose SSH and type a name, address or ssh alias.
-3. Enter the account that keeps the messages, then press Test connection.
-
-If this Mac has never connected to HubMachine under that name, run `ssh account@name` once in Terminal and confirm the fingerprint.
-
-## For Strategist
-
-```sh
-~/Hubvessa/bin/hubvessactl inbox --json
-~/Hubvessa/bin/hubvessactl read ID
-~/Hubvessa/bin/hubvessactl reply ID "Text"
-printf '%s' "Longer text" | ~/Hubvessa/bin/hubvessactl reply ID - --attach ~/file.md
-~/Hubvessa/bin/hubvessactl mark-read ID                       # or a conversation, such as strategist
-~/Hubvessa/bin/hubvessactl activity set strategist "Text"     # add --ttl 1800 for half an hour
-~/Hubvessa/bin/hubvessactl activity clear strategist
-~/Hubvessa/bin/hubvessactl react ID 👍                         # again to take it back
-~/Hubvessa/bin/hubvessactl send strategist "Text" --reply-to ID
-~/Hubvessa/bin/hubvessactl search --type decisions --type questions   # or with words; also code, images, pinned
-~/Hubvessa/bin/hubvessactl export --out ~/library --zip       # add --include messages,plans for less
-~/Hubvessa/bin/hubvessactl export --verify ~/library          # fails and names every file that differs
-~/Hubvessa/bin/hubvessactl help
+```text
+ok   Mac                arm64, macOS 15.0
+ok   Helper             2.0.0
+ok   New hub            schema 3, full shell off, soaks 24 hours
+ok   Hub connector      refused without a key, answered with one
+ok   First message      sent, seen, answered with a question card
+ok   Bots and roles     2 reported, roles confirmed, one Coordinator
+ok   Habits             12, all off at first, each can be turned on
+ok   One project        goal agreed, check recorded with proof, finished
+ok   Move away          10 files, every SHA-256 matches, old hub read-only for 14 days
+ok   Move back          10 files, every SHA-256 matches, old hub read-only for 14 days
+ok   After both moves   the first message is there and new ones are stored
+PASS  11 of 11 checks
 ```
 
-Looking at the inbox does not mark anything as read. `mark-read strategist` marks everything waiting there, also what arrived after the inbox was read; give the id to mark only what was seen.
+Common daily CLI commands:
 
-### The store's form
-
-Version 0.7.0 adds two tables, `reactions` and `activity`, the first time its helper opens a store, and changes nothing that was there. `meta` then holds `schema` 2. Its `version` stays 1, the oldest form whose helpers can still use the store, so a 0.6.0 helper can read and write it if it has to be put back. Version 1.0.0 changes nothing in the store. With an older helper, the app narrows searches by itself and leaves `messages.sqlite` out of an export.
-
-## Build and test
-
-```sh
-swift test -j 4
-scripts/build_dmg.sh
+```bash
+hubvessactl setup                                   # Initialize ~/Hubvessa on this Mac
+hubvessactl check                                   # Verify hub health + message/file round trip
+hubvessactl status                                  # Counts, unread, store path, wake & notices
+hubvessactl inbox --json                            # Read unread messages without marking them read
+hubvessactl send strategist "Ready for today's run" # Post a message to the Coordinator thread
+hubvessactl export --out ~/Documents/hub-backup     # Export full library with SHA256SUMS.txt
 ```
 
-Set `HUBVESSA_FONTS` to a folder with font files to test the terminal with them too; they are not installed. Set `HUBVESSA_RENDERS` to a folder to keep pictures of the window, drawn from made-up messages. Add `HUBVESSA_SCREEN=1` to take the standard-size pictures from the screen, with the real blur over a coloured test backdrop; that needs Screen Recording permission. Set `HUBVESSA_RETINA` to a folder to keep two-times pictures of the conversation, search, ⌘K, the queue, receipts and the export.
+## Architecture & Repository Layout
 
-## Repository layout
+Hubvessa is a zero-dependency Swift 6.2 SwiftPM workspace split into four targets: `HubvessaCore` (SQLite WAL message store, Markdown/JSONL parsers, MCP connector, hub setup/migration, syntax highlighter, and terminal PTY/grid engine), `HubvessaUI` (all 14 SwiftUI views, Metal 3D scene, Graph canvas, and four locked themes), `HubvessaApp` (the macOS application entry point), and `hubvessactl` (the standalone CLI helper that runs on the hub Mac and serves the app over SSH or local stdio).
 
-| Path | What |
-| --- | --- |
-| `Sources/` | The app, its core and the `hubvessactl` helper |
-| `Tests/` | Tests, with made-up data |
-| `Resources/` | Icon and Info.plist |
-| `scripts/` | Build the DMG, set up the message store, check a launch |
-| `docs/screenshots/` | Screenshots used in this README |
+```text
+hubvessa/
+├── Package.swift                  # Swift 6.2 manifest (4 targets, zero third-party deps)
+├── README.md                      # Unified Native macOS README Standard v2
+├── GROK_CONTEXT.md                # Fast technical orientation for AI agents / Grok Bot
+├── CONTRIBUTING.md                # Coding, test, and public-sanitization guidelines
+├── CHANGELOG.md                   # Release history (0.5.5 through 2.0.0)
+├── OPEN-ANYWAY.md                 # First-launch Gatekeeper guide for ad-hoc signed DMGs
+├── LICENSE / NOTICE / LICENSES/   # MIT license and Portora theme attribution
+├── Resources/                     # Info.plist and AppIcon assets
+├── scripts/                       # build_dmg.sh, install_store.sh, launch_check.sh, make_icon.sh
+├── docs/screenshots/              # Curated Retina Light/Dark screenshots
+├── Sources/
+│   ├── HubvessaCore/              # Store, Hub, Bots, Projects, Roadmap, Today, History, Terminal, Scene3D, Graph
+│   ├── HubvessaUI/                # 14 tab views, HubAndBots, Messages, Projects, Terminal, Parts, Shell
+│   ├── HubvessaApp/               # macOS app entry point
+│   └── hubvessactl/               # CLI helper entry point
+└── Tests/HubvessaTests/           # 37 Swift Testing / XCTest suites covering core, UI, and CLI
+```
+
+## Configuration
+
+- **Hub Location:** Defaults to `~/Hubvessa/` (`~/Hubvessa/store` for SQLite messages and attachments, `~/Hubvessa/hub` for Markdown/JSONL workspace files). Override the store path for CLI commands with `HUBVESSA_STORE=/path/to/store`.
+- **Appearance:** `Settings → Appearance` defaults to `System` (follows macOS Light/Dark automatically); `HUDdy` and `HUDdy Slate` remain selectable.
+- **Bot Access & Wake:** Configure the scoped 18-tool MCP connector, optional SSH shell access, and webhook wake rules in `Settings → Hub & Bots` or via `hubvessactl connector`, `hubvessactl shell`, and `hubvessactl wake`.
+
+## Contributing
+
+Contributions, bug reports, and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR—especially the zero-dependency rule, test requirements, and public-sanitization checklist. For AI-assisted development and fast codebase orientation, see [GROK_CONTEXT.md](GROK_CONTEXT.md).
+
+## Roadmap & Acknowledgments
+
+- **Release History:** See [CHANGELOG.md](CHANGELOG.md) for the full progression from `0.5.5` through `2.0.0`.
+- **Acknowledgments:** Window chrome conventions and the optional `HUDdy` and `HUDdy Slate` color palettes follow [Portora](LICENSES/Portora-MIT.txt) (MIT licensed). Built purely on Apple macOS frameworks (SwiftUI, AppKit, Metal, CoreText, SQLite, OpenSSH).
 
 ## License
 
-MIT. See LICENSE, NOTICE and LICENSES.
+MIT License — see [LICENSE](LICENSE), [NOTICE](NOTICE), and [LICENSES/](LICENSES/) for full terms and attribution.

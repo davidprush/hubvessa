@@ -55,7 +55,7 @@ struct PlansPage: View {
     @ObservedObject var m: AppModel
     var body: some View {
         if !m.online || !m.stage4 {
-            Panel("PLANNING", "stage 4", fill: true) { Waiting(m: m, title: m.online ? "Planning needs the updated helper on HubMachine" : "HubMachine is not connected", text: "Proposals are kept on HubMachine. Until then the roadmap and plans stay as they are, and nothing can be written.") }
+            Panel("PLANNING", "stage 4", fill: true) { Waiting(m: m, title: m.online ? "Planning needs the updated helper on \(HubNames.machine)" : "\(HubNames.machine) is not connected", text: "Proposals are kept on \(HubNames.machine). Until then the roadmap and plans stay as they are, and nothing can be written.") }
         } else {
             Halves("planning", 0.36) {
                 if m.planningPick.composing { ProposalForm(m: m) } else { PlansOverview(m: m) }
@@ -182,7 +182,7 @@ struct RolesPage: View {
 struct ConnectionsPage: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        Panel("MCP CONNECTIONS", "shown here · nothing outside HubMachine is contacted", fill: true) {
+        Panel("MCP CONNECTIONS", "shown here · nothing outside \(HubNames.machine) is contacted", fill: true) {
             Rows([Col("Connection", 1.3), Col("What it is for", 2.2), Col("State", 1.6), Col("Can write", 1.3)], m.connections) { c in
                 [.name(c.name), .text(c.what), .tone(c.state, c.state.hasPrefix("not") || c.state.hasPrefix("needs") ? .warn : .good), .text(c.reach.rawValue)]
             }.frame(height: CGFloat(m.connections.count) * 27 + 30)

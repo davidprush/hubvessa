@@ -1,6 +1,6 @@
 // Which helper this is, and which form of proposals/ it knows.
 public enum HelperVersion {
-    public static let current = "1.2.0"
+    public static let current = "2.0.0"
     /// 1 is what helpers up to 0.5.3 keep, without a mark. 2 adds proposals/.format-version; the proposals themselves are the same.
     public static let format = 2
 }

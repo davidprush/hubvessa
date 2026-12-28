@@ -1,4 +1,4 @@
-// Tells the person at this Mac about a new reply. It never contacts Strategist.
+// Tells the person at this Mac about a new reply. It never contacts the Coordinator.
 import AppKit
 @preconcurrency import UserNotifications
 import HubvessaCore

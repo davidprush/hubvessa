@@ -37,7 +37,7 @@ extension AppModel {
     func openLinked(_ t: Tab, project: String?, name: String) {
         switch t {
         case .roadmap: if let p = project { roadmapPick.project = p }
-        case .history: historyPick = HistoryPick(); if let p = project { historyPick.project = p } else if name != "HubMachine" { historyPick.query = name; historyFound = records?.history.filter { [$0.project, $0.event, $0.by, $0.text].joined(separator: " ").localizedCaseInsensitiveContains(name) } }
+        case .history: historyPick = HistoryPick(); if let p = project { historyPick.project = p } else if name != HubNames.machine { historyPick.query = name; historyFound = records?.history.filter { [$0.project, $0.event, $0.by, $0.text].joined(separator: " ").localizedCaseInsensitiveContains(name) } }
         case .files:
             let want = project.map { SceneBuilder.key($0) }
             if let f = listings[""]?.folders.first(where: { $0.path == "projects" }), want != nil { folder = f.path }
@@ -49,10 +49,10 @@ extension AppModel {
     func linkedMessages(_ name: String) -> [Message] {
         let k = SceneBuilder.key(name)
         var seen = Set<String>()
-        return (snap.messages + snap.pinned).filter { seen.insert($0.id).inserted }.filter { k.count < 3 || SceneBuilder.key($0.body + " " + $0.cites.joined(separator: " ")).contains(k) || name == "HubMachine" }.sorted { $0.sent > $1.sent }
+        return (snap.messages + snap.pinned).filter { seen.insert($0.id).inserted }.filter { k.count < 3 || SceneBuilder.key($0.body + " " + $0.cites.joined(separator: " ")).contains(k) || name == HubNames.machine }.sorted { $0.sent > $1.sent }
     }
     func linkedHistory(_ name: String, project: String?) -> [Entry] {
-        (records?.history ?? []).filter { e in (project != nil && SceneBuilder.key(e.project) == SceneBuilder.key(project!)) || [e.project, e.event, e.by, e.text, e.links.joined(separator: " ")].joined(separator: " ").localizedCaseInsensitiveContains(name) || name == "HubMachine" }
+        (records?.history ?? []).filter { e in (project != nil && SceneBuilder.key(e.project) == SceneBuilder.key(project!)) || [e.project, e.event, e.by, e.text, e.links.joined(separator: " ")].joined(separator: " ").localizedCaseInsensitiveContains(name) || name == HubNames.machine }
     }
     /// Files on HubMachine that belong to the node: its own file, or files named after it. Only paths and names are kept.
     func linkedFiles(_ n: GraphNode) -> [(path: String, name: String)] {

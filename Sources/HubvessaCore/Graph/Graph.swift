@@ -52,7 +52,7 @@ public enum GraphBuilder {
         for p in projects.prefix(10) { g.nodes.append(GraphNode(id: "project:" + p.name, name: p.name, note: p.state, kind: .project, ref: p.name)) }
         // Bots, as in the 3D view.
         var bots: [String] = []
-        for m in i.messages where m.from == .strategist && !bots.contains(m.name) { bots.append(m.name) }
+        for m in i.messages where m.from == .bot && !bots.contains(m.name) { bots.append(m.name) }
         for e in history where !e.by.isEmpty && e.by != i.host && !bots.contains(e.by) && !(i.messages.contains { $0.from == .owner && $0.name == e.by }) { bots.append(e.by) }
         for s in i.records?.skills ?? [] { for u in s.usedBy where !bots.contains(u) && !(i.messages.contains { $0.from == .owner && $0.name == u }) && u != i.host { bots.append(u) } }
         for b in bots.prefix(8) { g.nodes.append(GraphNode(id: "bot:" + b, name: b, note: "bot", kind: .bot, ref: b)) }

@@ -1,4 +1,4 @@
-// What Strategist is doing in a conversation right now. It ends with Strategist's next message there, or by itself after a while.
+// What the Coordinator is doing in a conversation right now. It ends with the Coordinator's next message there, or by itself after a while.
 import Foundation
 
 public struct Activity: Codable, Equatable, Sendable {

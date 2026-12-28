@@ -115,14 +115,14 @@ extension WindowTests {
 
     // MARK: A long thread
 
-    func long(_ n: Int) throws { for i in 0..<n { try hub.add(message(i % 7 == 0 ? "# Entry \(i)\n\n- one\n- two\n\n```swift\nlet n = \(i)\nprint(n)\n```" : "Entry \(i). " + String(repeating: "Some words. ", count: i % 23), i % 2 == 0 ? .owner : .strategist)) } }
+    func long(_ n: Int) throws { for i in 0..<n { try hub.add(message(i % 7 == 0 ? "# Entry \(i)\n\n- one\n- two\n\n```swift\nlet n = \(i)\nprint(n)\n```" : "Entry \(i). " + String(repeating: "Some words. ", count: i % 23), i % 2 == 0 ? .owner : .bot)) } }
     func testALongThreadDrawsOnlyWhatIsNearAndStaysAtTheEnd() async throws {
         let m = try model(); try long(290); await m.refresh(); MarkdownCache.shared.clear()
         let (win, v) = try await opened(m, Self.sizes[2].1); defer { win.orderOut(nil); win.contentView = nil }
         try await settle(v, 20); XCTAssertEqual(m.shown.count, 290); XCTAssertLessThan(MarkdownCache.shared.count, 120, "only messages near the window are built"); XCTAssertGreaterThan(MarkdownCache.shared.count, 4); XCTAssertLessThan(try below(v), 3, "opens at the end")
         m.typed = "The newest one"; await m.deliver(); try await settle(v, 40); XCTAssertEqual(m.shown.last?.body, "The newest one"); XCTAssertLessThan(try below(v), 3, "sending goes to the end")
-        try hub.add(message("# Reply\n\n" + String(repeating: "A long answer. ", count: 80), .strategist)); await m.refresh(); try await settle(v, 40); XCTAssertLessThan(try below(v), 3, "a reply goes to the end")
-        let old = m.shown[40]; m.reveal(old); try await until("outlined", v) { m.focus == old.id }; try await settle(v, 25); XCTAssertEqual(m.focus, old.id)
+        try hub.add(message("# Reply\n\n" + String(repeating: "A long answer. ", count: 80), .bot)); await m.refresh(); try await settle(v, 40); XCTAssertLessThan(try below(v), 3, "a reply goes to the end")
+        let old = m.shown[40]; m.reveal(old); try await until("outlined", v) { m.focus == old.id }; XCTAssertEqual(m.focus, old.id); try await settle(v, 25) // the outline fades by itself after 2.6 s, which a busy Mac can reach
         // The message being looked at has an outline; it must be inside the conversation, near its middle.
         let r = bitmap(v, 1), c = NSColor(m.palette.tx).usingColorSpace(.sRGB)!; var rows: [Int] = []
         for y in 130..<560 { var run = 0, best = 0; for x in 265..<840 { let a = r.colorAt(x: x, y: y)!; if abs(a.redComponent - c.redComponent) < 0.12, abs(a.blueComponent - c.blueComponent) < 0.12 { run += 1; best = max(best, run) } else { run = 0 } }; if best > 60 { rows.append(y) } }
@@ -131,7 +131,7 @@ extension WindowTests {
 
     /// Two fingers over a wide code card move the conversation up and down, and the code sideways.
     func testScrollingOverWideCodeStillMovesTheConversation() async throws {
-        let m = try model(); try long(20); try hub.add(message(RichDemo.install, .strategist)); await m.refresh(); let (win, v) = try await opened(m, Self.sizes[2].1); defer { win.orderOut(nil); win.contentView = nil }; try await settle(v)
+        let m = try model(); try long(20); try hub.add(message(RichDemo.install, .bot)); await m.refresh(); let (win, v) = try await opened(m, Self.sizes[2].1); defer { win.orderOut(nil); win.contentView = nil }; try await settle(v)
         func all(_ x: NSView) -> [NSScrollView] { ((x as? NSScrollView).map { [$0] } ?? []) + x.subviews.flatMap(all) }
         let outer = try XCTUnwrap(scroller(v)), inner = try XCTUnwrap(all(outer.documentView!).first), y = outer.contentView.bounds.minY; XCTAssertGreaterThan(inner.documentView!.frame.width, inner.frame.width + 100)
         func wheel(_ dy: Int32, _ dx: Int32) async throws { inner.scrollWheel(with: NSEvent(cgEvent: CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: dy, wheel2: dx, wheel3: 0)!)!); try await settle(v, 3) }
@@ -142,11 +142,11 @@ extension WindowTests {
 
     func testTheWakeNoteSaysWhatIsTrue() async throws {
         let m = try model(); XCTAssertEqual(m.wakeNote.tone, .muted); XCTAssertTrue(m.wakeNote.text.contains("can't be checked"))
-        for (w, tone, text) in [(Wake.on, Tone.good, "Live wake is on. Strategist is woken as soon as a message is stored."), (.off, .warn, "Live wake is off"), (.failing, .warn, "last run failed"), (.unknown, .muted, "not known")] {
+        for (w, tone, text) in [(Wake.on, Tone.good, "Live wake is on. \(HubNames.bot) is woken as soon as a message is stored."), (.off, .warn, "Live wake is off"), (.failing, .warn, "last run failed"), (.unknown, .muted, "not known")] {
             m.hub = LocalHub(Service(hub, wake: { w })); await m.refresh(); XCTAssertEqual(m.wake, w); XCTAssertEqual(m.wakeNote.tone, tone); XCTAssertTrue(m.wakeNote.text.contains(text), m.wakeNote.text)
         }
         struct Old: Hub { let inner: any Hub; func call(_ q: Request) async throws -> Reply { var r = try await inner.call(q); r.wake = nil; return r } }
-        m.hub = Old(inner: LocalHub(Service(hub, wake: { .on }))); await m.refresh(); XCTAssertNil(m.wake); XCTAssertTrue(m.wakeNote.text.contains("not known")); XCTAssertTrue(m.wakeStep.contains("webhook wakes Strategist right away"))
+        m.hub = Old(inner: LocalHub(Service(hub, wake: { .on }))); await m.refresh(); XCTAssertNil(m.wake); XCTAssertTrue(m.wakeNote.text.contains("not known")); XCTAssertTrue(m.wakeStep.contains("webhook wakes \(HubNames.bot) right away"))
     }
 
     // MARK: Pictures

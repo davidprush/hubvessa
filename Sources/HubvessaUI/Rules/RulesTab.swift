@@ -47,9 +47,9 @@ struct RulesTab: View {
                     if !r.hardText.isEmpty { Para(r.hardText).lineLimit(3) }
                 }
                 if m.rulesPick.group != 3 { Panel("DENY RULES", "win over any approval", fill: true) { ScrollView { VStack(spacing: 0) { ForEach(m.rules(r.deny)) { x in HStack(spacing: 8) { Text(x.name).font(.ui(12.5)).foregroundStyle(p.rd).lineLimit(1).help(x.name); Spacer(minLength: 4); Note(x.meaning).fixedSize() }.frame(height: 25).overlay(alignment: .bottom) { p.faint.frame(height: p.hair) } } } } } }
-                Panel("WHO MAY APPROVE", fill: m.rulesPick.group == 3) { ForEach(r.approve.prefix(4)) { Pair($0.name, $0.meaning) }; Pair("Stored on", "HubMachine, read-only here") }
+                Panel("WHO MAY APPROVE", fill: m.rulesPick.group == 3) { ForEach(r.approve.prefix(4)) { Pair($0.name, $0.meaning) }; Pair("Stored on", "\(HubNames.machine), read-only here") }
             }
-        } else { Panel("RULES", "read-only", fill: true) { Waiting(m: m, title: "No rules on HubMachine yet", text: "Strategist keeps them in hub/rules/rules.md. They appear here as soon as the file is there.") } }
+        } else { Panel("RULES", "read-only", fill: true) { Waiting(m: m, title: "No rules on \(HubNames.machine) yet", text: "\(HubNames.bot) keeps them in hub/rules/rules.md. They appear here as soon as the file is there.") } }
     }
     @ViewBuilder func table(_ r: [Rule], _ a: String, _ b: String, _ c: String, _ k: Tone) -> some View {
         if r.isEmpty { Vacant("No matches", "Every word has to be in the rule.") }

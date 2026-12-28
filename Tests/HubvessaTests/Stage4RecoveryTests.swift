@@ -202,7 +202,7 @@ final class Stage4RecoveryTests: Scratch {
         // 0.5.3 and earlier write the file without knowing about the mark.
         func older() throws { var a = s.all(); a[0].why = "from an older helper \(UUID())"; try JSONEncoder().encode(a).write(to: json, options: .atomic) }
         try older(); let record = try Data(contentsOf: json)
-        XCTAssertTrue(try ShellCommands.run(["status"], store: { try store() }).contains("notice  The proposals on HubMachine were changed by an older hubvessactl")); s.recover(); XCTAssertEqual(s.notices().count, 1, "looking does not clear it")
+        XCTAssertTrue(try ShellCommands.run(["status"], store: { try store() }).contains("notice  The proposals on \(HubNames.machine) were changed by an older hubvessactl")); s.recover(); XCTAssertEqual(s.notices().count, 1, "looking does not clear it")
         XCTAssertTrue(answer(v, .approve, made).error?.contains("Older helpers do not wait for this one, so use only one version. Nothing was changed.") ?? false)
         XCTAssertEqual(try data(p), was); XCTAssertEqual(try Data(contentsOf: json), record)
         XCTAssertNil(answer(v, .approve, made).error); XCTAssertEqual(try data(p), added(was)); XCTAssertEqual(s.notices(), [])

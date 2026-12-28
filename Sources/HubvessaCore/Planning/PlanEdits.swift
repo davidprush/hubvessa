@@ -114,7 +114,7 @@ public struct ProposalStore: Sendable {
     /// A proposals file that is there but cannot be read is an error, so it is never written over.
     private func load() throws -> [PlanProposal] {
         guard FileManager.default.fileExists(atPath: file.path) else { return [] }
-        guard let d = try? Data(contentsOf: file), let a = try? JSONDecoder().decode([PlanProposal].self, from: d) else { throw HubError("\(file.lastPathComponent) on HubMachine cannot be read, so nothing was changed.") }
+        guard let d = try? Data(contentsOf: file), let a = try? JSONDecoder().decode([PlanProposal].self, from: d) else { throw HubError("\(file.lastPathComponent) on \(HubNames.machine) cannot be read, so nothing was changed.") }
         return a.sorted { $0.made > $1.made }
     }
     /// The proposals as they stand, with an approval that could not be recorded yet shown as what it came to.
@@ -151,19 +151,19 @@ public struct ProposalStore: Sendable {
     private func written() throws -> Format? {
         let u = folder.appending(path: Self.format)
         guard FileManager.default.fileExists(atPath: u.path) else { return nil }
-        guard let d = try? Data(contentsOf: u) else { throw HubError("proposals/\(Self.format) on HubMachine cannot be read, so nothing was changed.") }
+        guard let d = try? Data(contentsOf: u) else { throw HubError("proposals/\(Self.format) on \(HubNames.machine) cannot be read, so nothing was changed.") }
         let f: Format
         if let n = Int(String(decoding: d, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) { f = Format(format: n) }
         else if let j = try? JSONDecoder().decode(Format.self, from: d) { f = j }
-        else { throw HubError("proposals/\(Self.format) on HubMachine is not one this helper knows, so nothing was changed. Update hubvessactl there.") }
+        else { throw HubError("proposals/\(Self.format) on \(HubNames.machine) is not one this helper knows, so nothing was changed. Update hubvessactl there.") }
         guard f.format <= HelperVersion.format else {
-            throw HubError("The proposals on HubMachine were saved by a newer helper\(f.helper.map { ", \($0)" } ?? "") (format \(f.format)). This is \(HelperVersion.current), which knows format \(HelperVersion.format), so nothing was changed. Update hubvessactl there.")
+            throw HubError("The proposals on \(HubNames.machine) were saved by a newer helper\(f.helper.map { ", \($0)" } ?? "") (format \(f.format)). This is \(HelperVersion.current), which knows format \(HelperVersion.format), so nothing was changed. Update hubvessactl there.")
         }
         return f
     }
     private func write(_ f: Format, in dir: Int32) throws { let e = JSONEncoder(); e.outputFormatting = .sortedKeys; let d = try NewFile(in: dir); try d.write(try e.encode(f)); try d.place(as: Self.format) }
     private func mixed() -> Bool { guard let f = try? written() else { return false }; return f.mixed == true || f.known.map { !$0.contains(sum()) } ?? false }
-    private static let mixedText = "The proposals on HubMachine were changed by an older hubvessactl, or by hand, since helper \(HelperVersion.current) or later last saved them. Older helpers do not wait for this one, so use only one version."
+    private static var mixedText: String { "The proposals on \(HubNames.machine) were changed by an older hubvessactl, or by hand, since helper \(HelperVersion.current) or later last saved them. Older helpers do not wait for this one, so use only one version." }
 
     // MARK: One helper at a time, and finishing or clearing up what a stopped one left
 
@@ -189,6 +189,7 @@ public struct ProposalStore: Sendable {
     /// The same, for a change: refused while an earlier approval is unfinished, and once after another version wrote.
     private func changing<T>(_ f: (Int32) throws -> T) throws -> T {
         try locked { dir in
+            try HubCard.mayChange(base)
             _ = try load()
             if let n = pending() { throw HubError(unfinished(n)) }
             if mixed() {
@@ -314,7 +315,7 @@ public struct ProposalStore: Sendable {
         guard PlanEdits.allowed(path) else { throw no }
         let named = hub.root.appending(path: path)
         var st = stat()
-        guard lstat(named.path, &st) == 0 else { throw HubError("\((path as NSString).lastPathComponent) is not on HubMachine.") }
+        guard lstat(named.path, &st) == 0 else { throw HubError("\((path as NSString).lastPathComponent) is not on \(HubNames.machine).") }
         guard st.st_mode & S_IFMT == S_IFREG else { throw HubError("\((path as NSString).lastPathComponent) is a link or not a plain file, so it cannot be proposed for.") }
         guard st.st_nlink == 1 else { throw HubError("\((path as NSString).lastPathComponent) is a hard link: the same file has another name, so it cannot be proposed for.") }
         func real(_ u: URL) -> String? { realpath(u.path, nil).map { p in defer { free(p) }; return String(cString: p) } }

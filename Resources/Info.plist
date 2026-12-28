@@ -7,13 +7,13 @@
   <key>CFBundleExecutable</key><string>Hubvessa</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.2.0</string>
-  <key>CFBundleVersion</key><string>18</string>
+  <key>CFBundleShortVersionString</key><string>2.0.0</string>
+  <key>CFBundleVersion</key><string>19</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>LSArchitecturePriority</key><array><string>arm64</string></array>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSLocalNetworkUsageDescription</key><string>Hubvessa finds HubMachine on your network and exchanges messages with it.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Hubvessa finds your hub on the local network and exchanges messages with it.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Hubvessa saves an export of your library in Documents when you ask for one.</string>
   <key>NSBonjourServices</key><array><string>_ssh._tcp</string></array>
   <key>NSHumanReadableCopyright</key><string>MIT License. Copyright 2026 Hubvessa contributors.</string>

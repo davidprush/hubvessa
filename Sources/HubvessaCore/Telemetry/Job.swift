@@ -3,7 +3,7 @@ import Foundation
 
 public struct Job: Codable, Equatable, Identifiable, Sendable {
     public var id, name, kind, state: String, started: Double, ended: Double?, swap: Int?
-    var detail: String { "\(kind.prefix(1).uppercased() + kind.dropFirst()) of \(name) on HubMachine. State: \(state)." + (swap.map { " Swap at the end: \(String(format: "%.2f", Double($0) / 1e9)) GB." } ?? "") }
+    var detail: String { "\(kind.prefix(1).uppercased() + kind.dropFirst()) of \(name) on \(HubNames.machine). State: \(state)." + (swap.map { " Swap at the end: \(String(format: "%.2f", Double($0) / 1e9)) GB." } ?? "") }
     public init(id: String, name: String, kind: String, state: String, started: Double, ended: Double? = nil, swap: Int? = nil) { self.id = id; self.name = name; self.kind = kind; self.state = state; self.started = started; self.ended = ended; self.swap = swap }
 
     private struct Record: Codable { var command: String, cwd: String?, started: String, stopped: Bool?, pid: Int32? }

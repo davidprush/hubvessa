@@ -35,7 +35,7 @@ private struct TerminalSideList: View {
             Head("SESSIONS · \(desk.list.all.count)")
             SessionRows(m: m, desk: desk, most: desk.form == nil && session.staged == nil ? 8 : 5)
             if desk.form != nil { SSHFields(m: m, desk: desk).padding(.top, 4) } else {
-                HStack(spacing: 8) { Btn("+ Local") { m.addLocalSession() }.help("Another zsh on this Mac"); Btn("+ SSH") { m.askForSSHSession() }.help("Another ssh session, to HubMachine or a host you name") }.padding(.top, 3)
+                HStack(spacing: 8) { Btn("+ Local") { m.addLocalSession() }.help("Another zsh on this Mac"); Btn("+ SSH") { m.askForSSHSession() }.help("Another ssh session, to \(HubNames.machine) or a host you name") }.padding(.top, 3)
             }
             if let b = session.staged {
                 Panel("STAGED FROM MESSAGES") {

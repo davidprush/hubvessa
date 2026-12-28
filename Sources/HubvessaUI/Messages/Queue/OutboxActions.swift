@@ -27,7 +27,7 @@ extension AppModel {
         let h = hub; var m = m; m.files = []
         for f in d.files { m.files.append(try await Transfer.send(URL(fileURLWithPath: f.path), id: f.id, over: h)); each(m) }
         var q = Request(.send); q.message = m
-        guard let kept = try await h.call(q).message else { throw HubError("HubMachine did not confirm the message.") }
+        guard let kept = try await h.call(q).message else { throw HubError("\(HubNames.machine) did not confirm the message.") }
         return kept
     }
     /// Sends what waits, oldest first. One that HubMachine turns down is set aside with the reason; when HubMachine goes away again, the rest keep waiting.
@@ -54,7 +54,7 @@ extension AppModel {
     func cancel(_ id: String) {
         guard flying != id, let q = outbox[id] else { return }
         guard (drafts.by[q.thread] ?? Draft()).isEmpty else {
-            dialog = Dialog(title: "Discard this queued message?", text: "It has not been confirmed by HubMachine, and there is already something else in the composer. Discarding it can't be undone.", ok: "Discard", bad: true) { guard self.flying != id else { return }; self.outbox.remove(id); self.keepOutbox(); self.clearOutboxFiles() }
+            dialog = Dialog(title: "Discard this queued message?", text: "It has not been confirmed by \(HubNames.machine), and there is already something else in the composer. Discarding it can't be undone.", ok: "Discard", bad: true) { guard self.flying != id else { return }; self.outbox.remove(id); self.keepOutbox(); self.clearOutboxFiles() }
             return
         }
         drafts.by[q.thread] = q.draft; saveDrafts(); outbox.remove(id); keepOutbox(); clearOutboxFiles(); open(q.thread); replyAsked += 1
@@ -62,6 +62,6 @@ extension AppModel {
     /// Where the messages that wait belong, in words.
     var waitingLine: String {
         let n = outbox.items.count, held = outbox.items.filter { $0.refused != nil }.count
-        return "\(n) message\(n == 1 ? "" : "s") queued on this Mac" + (held == 0 ? "" : ", \(held) turned down") + (flushing ? ". Sending in order…" : outbox.next == nil ? "." : online ? ". Sent in order." : ". Sent in order when HubMachine is back.")
+        return "\(n) message\(n == 1 ? "" : "s") queued on this Mac" + (held == 0 ? "" : ", \(held) turned down") + (flushing ? ". Sending in order…" : outbox.next == nil ? "." : online ? ". Sent in order." : ". Sent in order when \(HubNames.machine) is back.")
     }
 }

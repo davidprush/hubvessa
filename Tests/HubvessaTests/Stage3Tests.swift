@@ -9,15 +9,15 @@ final class SceneTests: Scratch {
     func input() throws -> SceneInput {
         let s = try store(); try Demo.fill(s, day: Demo.day); try Demo.fillHub(folder)
         let v = Service(s), r = v.answer(Request(.records)).records
-        return SceneInput(records: r, telemetry: Demo.telemetry(v.hub), messages: try s.snapshot(for: .owner, thread: "strategist", limit: 300).messages, thisMac: Demo.mac)
+        return SceneInput(records: r, telemetry: Demo.telemetry(v.hub), messages: try s.snapshot(for: .owner, thread: HubNames.key, limit: 300).messages, thisMac: Demo.mac)
     }
     func testSceneHasFleetProjectsProcessesAndBots() throws {
         let s = SceneBuilder.build(try input())
-        XCTAssertEqual(s.node("hub")?.name, "HubMachine")
+        XCTAssertEqual(s.node("hub")?.name, HubNames.machine)
         XCTAssertEqual(s.nodes.filter { $0.kind == .fleet }.map(\.name).sorted(), ["DEMO-STUDIO", "Demo Desk Left", "Demo Desk Right"])
         XCTAssertEqual(s.nodes.filter { $0.kind == .project }.map(\.name), ["Planner", "Seed Shelf", "Rain Log", "Bed Model", "Tool Shed"])
         XCTAssertFalse(s.nodes.filter { $0.kind == .process }.isEmpty)
-        XCTAssertTrue(s.nodes.contains { $0.kind == .bot && $0.name == "Strategist" })
+        XCTAssertTrue(s.nodes.contains { $0.kind == .bot && $0.name == HubNames.bot })
         XCTAssertEqual(Set(s.nodes.map(\.id)).count, s.nodes.count, "every node has its own id")
         let ids = Set(s.nodes.map(\.id)); XCTAssertTrue(s.links.allSatisfy { ids.contains($0.from) && ids.contains($0.to) })
         XCTAssertEqual(s.node("project:Seed Shelf")?.step, .release); XCTAssertEqual(s.node("project:Rain Log")?.step, .soak); XCTAssertEqual(s.node("project:Planner")?.step, .build)
@@ -54,7 +54,7 @@ final class SceneTests: Scratch {
     }
     func testAnEmptyHubStillDrawsTheFleet() {
         let s = SceneBuilder.build(SceneInput(records: nil, telemetry: nil, messages: [], thisMac: "DEMO-STUDIO"))
-        XCTAssertEqual(s.nodes.map(\.name), ["HubMachine", "DEMO-STUDIO"])
+        XCTAssertEqual(s.nodes.map(\.name), [HubNames.machine, "DEMO-STUDIO"])
     }
 }
 
@@ -102,8 +102,8 @@ extension WindowTests {
         m.viewPick.selected = "project:Planner"
         m.openLinked(.roadmap, project: "Planner", name: "Planner"); XCTAssertEqual(m.tab, .roadmap); XCTAssertEqual(m.roadmapPick.project, "Planner")
         m.openLinked(.history, project: "Planner", name: "Planner"); XCTAssertEqual(m.tab, .history); XCTAssertEqual(m.historyPick.project, "Planner")
-        m.openLinked(.telemetry, project: nil, name: "HubMachine"); XCTAssertEqual(m.tab, .telemetry)
-        m.openLinked(.messages, project: nil, name: "HubMachine"); XCTAssertEqual(m.tab, .messages); XCTAssertEqual(m.typed, "")
+        m.openLinked(.telemetry, project: nil, name: HubNames.machine); XCTAssertEqual(m.tab, .telemetry)
+        m.openLinked(.messages, project: nil, name: HubNames.machine); XCTAssertEqual(m.tab, .messages); XCTAssertEqual(m.typed, "")
         m.tab = .graph
         for n in m.graph.nodes { m.graphPick.selected = n.id; _ = m.linkedFiles(n); _ = m.linkedMessages(n.name); _ = m.linkedHistory(n.name, project: nil) }
         for k in GraphKind.allCases { m.graphPick.kinds.remove(k); m.graphPick.kinds.insert(k) }

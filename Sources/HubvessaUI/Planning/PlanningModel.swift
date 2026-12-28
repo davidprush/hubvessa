@@ -49,7 +49,7 @@ extension AppModel {
     func decide(_ p: PlanProposal, approve: Bool) {
         clearPlanningProblem()
         dialog = Dialog(title: approve ? "Approve this proposal?" : "Reject this proposal?",
-                        text: approve ? "\(p.file) on HubMachine will be changed as shown. This is the only way a proposal is written." : "Nothing will be written. \(p.file) stays as it is.",
+                        text: approve ? "\(p.file) on \(HubNames.machine) will be changed as shown. This is the only way a proposal is written." : "Nothing will be written. \(p.file) stays as it is.",
                         ok: approve ? "Approve and write" : "Reject", bad: !approve) { Task { await self.decideNow(p, approve: approve) } }
     }
     func decideNow(_ p: PlanProposal, approve: Bool) async {
