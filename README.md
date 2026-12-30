@@ -7,7 +7,7 @@ Native macOS command center and local-first messaging hub for coordinating AI bo
 ![Stack](https://img.shields.io/badge/Stack-Swift%206%20%7C%20SwiftUI-F05138)
 ![License](https://img.shields.io/github/license/davidprush/hubvessa?label=License)
 
-![Hubvessa 2.2.0 Messages with bottom Terminal Drawer (Dark)](docs/screenshots/hubvessa-2.2.0-public-messages-drawer-dark.png)
+![Hubvessa 2.2.1 Plan Roadmap Next Priorities (Dark)](docs/screenshots/hubvessa-2.2.1-public-roadmap-next-priorities-dark.png)
 
 ## At a Glance
 
@@ -26,6 +26,7 @@ Working with multiple AI assistants across several Macs usually means juggling b
 
 ## Features
 
+- **Complete Plans, Roadmaps and Missed Reminders (`2.2.1`):** `Plan → Today` keeps every bullet style, numbered line and Plan subheading, `Plan → Roadmap` keeps every Next Priorities row, and reminders whose time has passed are marked **Missed**.
 - **Native Media Previews & Thumbnail Grid (`2.2.0`):** `Records → Files` previews images, animated GIFs, video (via `AVFoundation`), audio, multi-page PDFs (via `PDFKit`), and SVG source text right in the `PREVIEW` pane, with a thumbnail grid for media folders, size-limit guards (`Load preview` for large files), and a SHA-256-checked 1 GB cache—with no `WebKit` or `AVKit` dependencies.
 - **`hubvessa://` Deep Links (`2.2.0`):** Open tabs, files, folders, skills, scripts, and roadmap stages directly with `hubvessa://` URLs. Links are clickable in Markdown and messages and can be copied with **Copy Link**.
 - **Reminders with Native Notifications (`2.2.0`):** `Plan → Today → Reminders` creates, completes, and removes reminders stored in `hub/reminders`, with optional script or URL links and native macOS notifications.
@@ -36,25 +37,25 @@ Working with multiple AI assistants across several Macs usually means juggling b
 
 ## Screenshots
 
-| Records → Files Image Preview (Light) | Records → Files Thumbnail Grid (Dark) |
+| Plan → Today → Plan Subheadings (Light) | Plan → Today Waiting on Strategist (Dark) |
 | :---: | :---: |
-| ![Hubvessa 2.2.0 Records Files Image Preview (Light)](docs/screenshots/hubvessa-2.2.0-public-media-image-light.png) | ![Hubvessa 2.2.0 Records Files Thumbnail Grid (Dark)](docs/screenshots/hubvessa-2.2.0-public-media-grid-dark.png) |
+| ![Hubvessa 2.2.1 Plan → Today → Plan Subheadings (Light)](docs/screenshots/hubvessa-2.2.1-public-today-plan-subheadings-light.png) | ![Hubvessa 2.2.1 Plan → Today Waiting on Strategist (Dark)](docs/screenshots/hubvessa-2.2.1-public-today-waiting-on-dark.png) |
 
-| Records → Files PDF Preview (Light) | Knowledge → Scripts (Dark) |
+| Plan → Roadmap Next Priorities (Light) | Plan → Today Reminders with Missed (Dark) |
 | :---: | :---: |
-| ![Hubvessa 2.2.0 Records Files PDF Preview (Light)](docs/screenshots/hubvessa-2.2.0-public-media-pdf-light.png) | ![Hubvessa 2.2.0 Knowledge Scripts (Dark)](docs/screenshots/hubvessa-2.2.0-public-scripts-dark.png) |
+| ![Hubvessa 2.2.1 Plan → Roadmap Next Priorities (Light)](docs/screenshots/hubvessa-2.2.1-public-roadmap-next-priorities-light.png) | ![Hubvessa 2.2.1 Plan → Today Reminders with Missed (Dark)](docs/screenshots/hubvessa-2.2.1-public-reminders-missed-dark.png) |
 
-| Plan → Today → Reminders (Light) |
+| Messages (Light) |
 | :---: |
-| ![Hubvessa 2.2.0 Plan Today Reminders (Light)](docs/screenshots/hubvessa-2.2.0-public-reminders-light.png) |
+| ![Hubvessa 2.2.1 Messages (Light)](docs/screenshots/hubvessa-2.2.1-public-messages-light.png) |
 
 ## Requirements & Installation
 
 - **Requirements:** Apple Silicon Mac (`arm64`), macOS 15.0 or later.
-- **Prebuilt Public DMG:** Download `Hubvessa-2.2.0-public-release.dmg` and `Hubvessa-2.2.0-public-release.dmg.sha256` from [GitHub Releases](https://github.com/davidprush/hubvessa/releases), verify the checksum, and drag `Hubvessa.app` into `/Applications`.
+- **Prebuilt Public DMG:** Download `Hubvessa-2.2.1-public-release.dmg` and `Hubvessa-2.2.1-public-release.dmg.sha256` from [GitHub Releases](https://github.com/davidprush/hubvessa/releases), verify the checksum, and drag `Hubvessa.app` into `/Applications`.
 
 ```zsh
-shasum -a 256 -c Hubvessa-2.2.0-public-release.dmg.sha256
+shasum -a 256 -c Hubvessa-2.2.1-public-release.dmg.sha256
 ```
 
 ## Quick Start & Usage
@@ -93,7 +94,7 @@ Hubvessa/
 ├── Tests/HubvessaTests/          # Unit, parser, terminal, media preview, deep link, reminder, and UI suites
 ├── Resources/                    # Info.plist (version 2.2.1, build 27, hubvessa:// scheme) & AppIcon.icns
 ├── scripts/                      # build_dmg.sh (-j 2 release build cap) & verification helpers
-├── docs/screenshots/             # Curated 2.2.0 Light/Dark Retina (2800×1640) screenshots
+├── docs/screenshots/             # Curated 2.2.1 Light/Dark Retina (2800×1640) screenshots
 ├── LICENSE, NOTICE, LICENSES/    # MIT license & bundled attribution records
 ├── CHANGELOG.md                  # Release history through 2.2.1 build 27
 ├── CONTRIBUTING.md               # Contribution & verification standards
