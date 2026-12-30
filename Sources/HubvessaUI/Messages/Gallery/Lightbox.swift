@@ -4,6 +4,8 @@ import HubvessaCore
 
 struct Lightbox: Equatable {
     var files: [Attachment], at: Int
+    var hubFiles: [HubFile]? = nil
+    var approved: Set<String> = []
     var file: Attachment { files[at] }
     mutating func move(_ n: Int) { at = min(max(0, at + n), files.count - 1) }
 }
@@ -25,6 +27,9 @@ struct LightboxView: View {
     @State private var zoom: CGFloat = 1
     @State private var from: CGFloat?
     @FocusState private var keys: Bool
+    @State private var needsLoad = false
+    @State private var hubURL: URL?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         let f = box.file, ink = CodeInk(p)
         ZStack {
@@ -41,7 +46,7 @@ struct LightboxView: View {
                     Btn("+") { zoom = Zoom.clamp(zoom * Zoom.step) }.keyboardShortcut("+").disabled(zoom >= Zoom.most).accessibilityLabel("Zoom in")
                         .background { Button("") { zoom = Zoom.clamp(zoom * Zoom.step) }.keyboardShortcut("=").opacity(0).accessibilityHidden(true) } // without Shift
                     Btn("Reset") { zoom = 1 }.keyboardShortcut("0").disabled(zoom == 1)
-                    Btn(m.fetching.contains(f.id) ? "Saving…" : "Save", .primary) { m.download(f) }.disabled(m.fetching.contains(f.id))
+                    Btn(m.fetching.contains(f.id) ? "Saving…" : "Save", .primary) { if box.hubFiles != nil { Task { await m.save(f.id) } } else { m.download(f) } }.disabled(m.fetching.contains(f.id))
                     Btn("Close") { close() }.keyboardShortcut(.cancelAction)
                 }.padding(.horizontal, 14).frame(height: 50)
                 p.bd.frame(height: p.hair)
@@ -57,9 +62,29 @@ struct LightboxView: View {
         }
         .focusable().focusEffectDisabled().focused($keys).onAppear { keys = true }
         .onKeyPress(.leftArrow) { move(-1) }.onKeyPress(.rightArrow) { move(1) }
-        .task(id: f.id) {
-            picture = nil; failed = nil; zoom = 1
-            do { let x = try await m.shelf.full(f); if !Task.isCancelled { picture = x } } catch { if !Task.isCancelled { failed = error.localizedDescription } }
+        .task(id: "\(f.id)|\(box.approved.contains(f.id))") {
+            picture = nil; hubURL = nil; failed = nil; zoom = 1; needsLoad = false
+            do {
+                let x: Picture
+                if let list = box.hubFiles, list.indices.contains(box.at) {
+                    var h = list[box.at]
+                    if f.sha256 != "" { h.sha256 = f.sha256 }
+                    if h.sha256 == nil || h.sha256 == "" {
+                        guard let seen = await m.lookQuiet(h.path) else { throw HubError("\(h.name) is not in the hub store any more.") }
+                        h = seen.file
+                    }
+                    if MediaKind(name: h.name).asksFirst(h.size), !box.approved.contains(h.path), await m.previewCache.cached(h) == nil {
+                        if !Task.isCancelled { needsLoad = true }
+                        return
+                    }
+                    let cached = await m.previewCache.cached(h)
+                    let u: URL
+                    if let cached { u = cached } else { u = try await m.previewCache.fetch(h, over: m.hub) }
+                    x = try await m.shelf.decode(u)
+                    if !Task.isCancelled { hubURL = u }
+                } else { x = try await m.shelf.full(f) }
+                if !Task.isCancelled { picture = x }
+            } catch { if !Task.isCancelled { failed = error.localizedDescription } }
         }
         .onDisappear { picture = nil }
         .accessibilityElement(children: .contain).accessibilityLabel("Picture viewer").accessibilityAddTraits(.isModal)
@@ -69,9 +94,20 @@ struct LightboxView: View {
             if let x = picture {
                 let s = Zoom.fit(x.size, in: CGSize(width: g.size.width - 24, height: g.size.height - 24))
                 ScrollView(zoom > 1 ? [.horizontal, .vertical] : []) {
-                    Image(decorative: x.image, scale: 1).resizable().interpolation(.high).frame(width: s.width * zoom, height: s.height * zoom).accessibilityHidden(false).accessibilityLabel(box.file.name)
+                    Group {
+                        if let u = hubURL, (box.file.name as NSString).pathExtension.lowercased() == "gif" {
+                            AnimatedPicture(url: u, still: x, animate: GIF.shouldAnimate(reduceMotion: reduceMotion), name: box.file.name)
+                        } else {
+                            Image(decorative: x.image, scale: 1).resizable().interpolation(.high)
+                        }
+                    }.frame(width: s.width * zoom, height: s.height * zoom).accessibilityHidden(false).accessibilityLabel(box.file.name)
                         .frame(minWidth: g.size.width, minHeight: g.size.height)
                 }.defaultScrollAnchor(.center)
+            } else if needsLoad {
+                VStack(spacing: 8) {
+                    Text("This picture is \(When.size(box.file.size)).").foregroundStyle(p.t2)
+                    Btn("Load preview", .primary) { m.lightbox?.approved.insert(box.file.id) }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let failed { Vacant("This picture can't be shown", failed) }
             else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
         }

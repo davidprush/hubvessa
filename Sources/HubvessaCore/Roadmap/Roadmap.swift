@@ -39,7 +39,7 @@ public struct Roadmap: Codable, Equatable, Identifiable, Sendable {
     }
     private static let columns = [["project", "name"], ["state", "status"], ["last change", "changed", "updated", "last updated"], ["next step", "next", "next steps"]]
     /// Other names a roadmap may use for its stages, and what each says about them. What is under way comes first.
-    private static let groups = [(["in progress", "active workstreams"], "in progress"), (["later", "parked", "backlog"], "later"), (["completed", "done", "shipped"], "done")]
+    private static let groups = [(["in progress", "active workstreams"], "in progress"), (["next", "up next", "next up"], "next"), (["later", "parked", "backlog"], "later"), (["completed", "done", "shipped"], "done")]
     private static func stages(_ s: Sheet, _ i: Int, _ status: String) -> [Stage] {
         func made(_ t: String, _ summary: String = "", _ p: Sheet.Part? = nil) -> Stage {
             func v(_ k: String) -> String { p?.value(k) ?? "" }

@@ -1,4 +1,4 @@
-// The window: title bar, tabs, side list, action row, the chosen tab and the status bar.
+// The window: title bar, 7 top-level tabs, side list, action row, the chosen tab, the bottom Terminal Drawer and the status bar.
 import SwiftUI
 import AppKit
 import HubvessaCore
@@ -9,32 +9,64 @@ public struct RootView: View {
     public init(_ m: AppModel, lights: Bool = false) { self.m = m; self.lights = lights }
     public var body: some View {
         let p = m.palette
-        VStack(spacing: 0) {
-            VStack(spacing: 0) { TitleBar(m: m, lights: lights); Header(m: m) }.background { if p.native { Backing(surface: .bar) } }
-            HStack(spacing: 0) {
-                if m.tab.works {
-                    Group { switch m.tab { case .messages: MessagesSide(m: m); case .terminal: TerminalSide(m: m); case .roadmap: RoadmapSide(m: m); case .today: TodaySide(m: m); case .history: HistorySide(m: m); case .files: FilesSide(m: m); case .telemetry: TelemetrySide(m: m); case .rules: RulesSide(m: m); case .skills: SkillsSide(m: m); case .view3D: View3DSide(m: m); case .graph: GraphSide(m: m); case .planning: PlanningSide(m: m); case .projects: ProjectsSide(m: m); default: SettingsSide(m: m) } }.padding(.horizontal, 12).padding(.vertical, 11).frame(width: 249).frame(maxHeight: .infinity, alignment: .top).background(Backing(surface: .side))
+        GeometryReader { win in
+            VStack(spacing: 0) {
+                VStack(spacing: 0) { TitleBar(m: m, lights: lights); Header(m: m) }.background { if p.native { Backing(surface: .bar) } }
+                HStack(spacing: 0) {
+                    Group {
+                        switch m.tab {
+                        case .messages: MessagesSide(m: m)
+                        case .plan: PlanSide(m: m)
+                        case .projects: ProjectsSide(m: m)
+                        case .records: RecordsSide(m: m)
+                        case .fleet: FleetSide(m: m)
+                        case .knowledge: KnowledgeSide(m: m)
+                        case .settings: SettingsSide(m: m)
+                        }
+                    }.padding(.horizontal, 12).padding(.vertical, 11).frame(width: 249).frame(maxHeight: .infinity, alignment: .top).background(Backing(surface: .side))
                     p.bd.frame(width: p.hair)
+                    VStack(spacing: 0) {
+                        HStack(spacing: 9) {
+                            switch m.tab {
+                            case .messages: MessagesStrip(m: m)
+                            case .plan: PlanStrip(m: m)
+                            case .projects: ProjectsStrip(m: m)
+                            case .records: RecordsStrip(m: m)
+                            case .fleet: FleetStrip(m: m)
+                            case .knowledge: KnowledgeStrip(m: m)
+                            case .settings: SettingsStrip(m: m)
+                            }
+                        }.padding(.horizontal, 13).frame(height: 41)
+                        p.bd.frame(height: p.hair)
+                        if let notice = m.linkNotice { DeepLinkNotice(m: m, text: notice); p.bd.frame(height: p.hair) }
+                        Group {
+                            switch m.tab {
+                            case .messages: MessagesTab(m: m)
+                            case .plan: PlanTab(m: m)
+                            case .projects: ProjectsTab(m: m)
+                            case .records: RecordsTab(m: m)
+                            case .fleet: FleetTab(m: m)
+                            case .knowledge: KnowledgeTab(m: m)
+                            case .settings: SettingsTab(m: m)
+                            }
+                        }.padding(.horizontal, 13).padding(.vertical, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
-                VStack(spacing: 0) {
-                    if m.tab.works { HStack(spacing: 9) { switch m.tab { case .messages: MessagesStrip(m: m); case .terminal: TerminalStrip(m: m); case .roadmap: RoadmapStrip(m: m); case .today: TodayStrip(m: m); case .history: HistoryStrip(m: m); case .files: FilesStrip(m: m); case .telemetry: TelemetryStrip(m: m); case .rules: RulesStrip(m: m); case .skills: SkillsStrip(m: m); case .view3D: View3DStrip(m: m); case .graph: GraphStrip(m: m); case .planning: PlanningStrip(m: m); case .projects: ProjectsStrip(m: m); default: SettingsStrip(m: m) } }.padding(.horizontal, 13).frame(height: 41); p.bd.frame(height: p.hair) }
-                    Group { switch m.tab { case .messages: MessagesTab(m: m); case .terminal: TerminalTab(m: m); case .settings: SettingsTab(m: m); case .roadmap: RoadmapTab(m: m); case .today: TodayTab(m: m); case .history: HistoryTab(m: m); case .files: FilesTab(m: m); case .telemetry: TelemetryTab(m: m); case .rules: RulesTab(m: m); case .skills: SkillsTab(m: m); case .view3D: View3DTab(m: m); case .graph: GraphTab(m: m); case .planning: PlanningTab(m: m); case .projects: ProjectsTab(m: m) } }
-                        .padding(.horizontal, 13).padding(.vertical, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if m.drawerOpen {
+                    TerminalDrawer(m: m, maxHeight: win.size.height * 0.55)
                 }
+                StatusBar(m: m)
             }
-            StatusBar(m: m)
         }
         .background(Backing(surface: .window)).background(WindowLook(dark: p.dark))
         .overlay { if let b = m.lightbox { LightboxView(m: m, box: b) } }
         .overlay { if m.switcher != nil { SwitcherView(m: m) } }
         .overlay { if m.welcome != nil { WelcomeView(m: m) } }
         .overlay { if let d = m.dialog { DialogView(m: m, d: d) } }
+        .modifier(DeepLinks(m: m))
         .environment(\.pal, p).foregroundStyle(p.tx).tint(p.ac).environment(\.colorScheme, p.dark ? .dark : .light).environment(\.awake, lights)
     }
-}
-struct LaterTab: View {
-    let tab: Tab
-    var body: some View { Panel(tab.title.uppercased(), "later stage", fill: true) { Vacant("\(tab.title) comes in a later stage", "Nothing here is built yet. Messages, Settings and the read-only tabs work now.") } }
 }
 struct TitleBar: View {
     @Environment(\.pal) private var p
@@ -73,8 +105,29 @@ struct Header: View {
             Mark()
             VStack(alignment: .leading, spacing: 0) { Text("Hubvessa").font(.ui(20, .bold)).kerning(-0.4); Note("messages by \(HubNames.machine)", .muted, size: 10.5) }.fixedSize()
             Spacer(minLength: 4)
-            ViewThatFits(in: .horizontal) { tabs(12.5, 14); tabs(12.5, 9, 7); tabs(11.5, 9); tabs(11.5, 6, 6); tabs(10.5, 7, 6); tabs(10.5, 4, 4); tabs(10, 2, 2.5) }
+            ViewThatFits(in: .horizontal) { tabs(12.5, 16); tabs(12.5, 11, 8); tabs(11.5, 9, 7); tabs(11, 6, 5) }
             Spacer(minLength: 4)
+            Button { m.toggleDrawer() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "terminal").font(.system(size: 11.5, weight: .semibold))
+                    Text(m.drawerOpen ? "Hide Terminal" : "Terminal Drawer").font(p.native ? .ui(12, .semibold) : p.label(11.5, .semibold))
+                }
+                .foregroundStyle(m.drawerOpen ? (p.native ? .white : p.ac) : p.t2)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background {
+                    if m.drawerOpen {
+                        RoundedRectangle(cornerRadius: p.native ? 7 : 3).fill(p.native ? p.ac : p.ac.opacity(0.14))
+                    } else {
+                        RoundedRectangle(cornerRadius: p.native ? 7 : 3).fill(p.tx.opacity(p.dark ? 0.06 : 0.04))
+                    }
+                }
+                .overlay(RoundedRectangle(cornerRadius: p.native ? 7 : 3).strokeBorder(m.drawerOpen ? p.ac : p.bd, lineWidth: p.hair))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .help(m.drawerOpen ? "Hide Terminal Drawer (⌘J)" : "Show Terminal Drawer (⌘J)")
+            .accessibilityLabel(m.drawerOpen ? "Hide Terminal" : "Terminal Drawer")
             VStack(alignment: .trailing, spacing: 3) {
                 HStack(spacing: 7) { Dot(m.online ? .good : m.link == .looking ? .warn : .bad); Note("\(HubNames.machine.uppercased()) · \(state.uppercased())", size: 11) }
                 Note("THIS MAC · \(String(m.mac.uppercased().prefix(18)))", size: 11)
@@ -82,15 +135,15 @@ struct Header: View {
         }.padding(.horizontal, 16).frame(height: 55).overlay(alignment: .bottom) { p.bd.frame(height: p.hair).offset(y: 1) }.padding(.bottom, 1)
     }
     var state: String { switch m.link { case .online: "hub online"; case .looking: "connecting"; case .offline: "not connected" } }
-    func tabs(_ size: CGFloat, _ gap: CGFloat, _ pad: CGFloat = 9) -> some View {
-        HStack(spacing: p.native ? (pad < 6 ? 1 : 4) : gap) { ForEach(Tab.allCases, id: \.self) { t in
+    func tabs(_ size: CGFloat, _ gap: CGFloat, _ pad: CGFloat = 10) -> some View {
+        HStack(spacing: p.native ? (pad < 6 ? 2 : 5) : gap) { ForEach(Tab.allCases, id: \.self) { t in
             let on = t == m.tab
             Button { m.tab = t } label: {
                 if p.native {
-                    Text(t.title).font(.ui(size, on ? .semibold : .medium)).foregroundStyle(on ? .white : p.t2).fixedSize().padding(.horizontal, pad).padding(.vertical, 5).background { if on { RoundedRectangle(cornerRadius: 7).fill(p.ac) } }.opacity(t.works || on ? 1 : 0.5).contentShape(Rectangle())
+                    Text(t.title).font(.ui(size, on ? .semibold : .medium)).foregroundStyle(on ? .white : p.t2).fixedSize().padding(.horizontal, pad).padding(.vertical, 5).background { if on { RoundedRectangle(cornerRadius: 7).fill(p.ac) } }.contentShape(Rectangle())
                 } else { Text(t.title.uppercased()).font(p.label(size, .semibold)).kerning(0.3).foregroundStyle(on ? p.ac : p.t2).fixedSize().padding(.horizontal, 2).padding(.vertical, 8)
-                    .overlay(alignment: .bottom) { if on { p.ac.frame(height: 3) } }.opacity(t.works || on ? 1 : 0.5).contentShape(Rectangle()) }
-            }.buttonStyle(.plain).help(t.works ? t.title : "\(t.title) comes in a later stage").accessibilityLabel(t.works ? t.title : "\(t.title), later stage").accessibilityAddTraits(on ? .isSelected : [])
+                    .overlay(alignment: .bottom) { if on { p.ac.frame(height: 3) } }.contentShape(Rectangle()) }
+            }.buttonStyle(.plain).help(t.title).accessibilityLabel(t.title).accessibilityAddTraits(on ? .isSelected : [])
         } }
     }
 }
@@ -99,7 +152,7 @@ struct StatusBar: View {
     @ObservedObject var m: AppModel
     var body: some View {
         HStack(spacing: 16) {
-            item("HUB", m.online ? "online" : m.link == .looking ? "connecting" : "not connected"); item("LINK", m.prefs.way == .mac ? "this Mac" : m.prefs.way == .local ? "local network" : "SSH"); item("UNREAD", "\(m.unread)"); if !m.outbox.items.isEmpty { item("QUEUED", "\(m.outbox.items.count)") }; if m.tab == .planning { item("ACCESS", "writes wait for your approval") } else if m.tab == .projects { item("ACCESS", "you agree and finish") } else if m.tab.reads { item("ACCESS", "read-only") }; item("MODELS ON \(HubNames.machine.uppercased())", "none")
+            item("HUB", m.online ? "online" : m.link == .looking ? "connecting" : "not connected"); item("LINK", m.prefs.way == .mac ? "this Mac" : m.prefs.way == .local ? "local network" : "SSH"); item("UNREAD", "\(m.unread)"); if !m.outbox.items.isEmpty { item("QUEUED", "\(m.outbox.items.count)") }; if m.tab == .plan && m.planSegment == .planning { item("ACCESS", "writes wait for your approval") } else if m.tab == .projects { item("ACCESS", "you agree and finish") } else if m.tab.reads { item("ACCESS", "read-only") }; item("MODELS ON \(HubNames.machine.uppercased())", "none")
             if let s = m.said { Text(s).font(p.label(11.5)).foregroundStyle(p.gn).lineLimit(1).truncationMode(.middle) }
             Spacer(minLength: 0)
             item("THEME", m.themeName)
@@ -134,6 +187,13 @@ public struct HubvessaCommands: Commands {
             // ⌘K clears the terminal while it has the keyboard, and the switcher is then ⇧⌘K.
             Button("Quick Switcher…") { m.toggleSwitcher() }.keyboardShortcut("k", modifiers: desk.focused ? [.command, .shift] : .command)
             Button("Next Pinned Message") { m.nextPinned() }.keyboardShortcut("p", modifiers: [.command, .shift])
+            Divider()
+            Button("Messages") { m.tab = .messages }
+            Button("Plan") { m.tab = .plan }.keyboardShortcut("3")
+            Button("Projects") { m.tab = .projects }.keyboardShortcut("4")
+            Button("Records") { m.tab = .records }.keyboardShortcut("5")
+            Button("Fleet") { m.tab = .fleet }.keyboardShortcut("6")
+            Button("Knowledge") { m.tab = .knowledge }.keyboardShortcut("7")
         }
         CommandMenu("Messages") {
             Button("Search Messages…") { m.askToSearch() }.keyboardShortcut("f")
@@ -145,12 +205,13 @@ public struct HubvessaCommands: Commands {
             Button("Show Downloads") { m.showDownloads() }
         }
         CommandMenu("Terminal") {
+            Button(m.drawerOpen ? "Hide Terminal Drawer" : "Show Terminal Drawer") { m.toggleDrawer() }.keyboardShortcut("j")
             Button("Show Terminal") { m.showTerminal() }.keyboardShortcut("2")
             ForEach(desk.list.all) { i in Button(i.name) { m.showTerminal(); m.pickSession(i.id) } }
             Divider()
             Button("New Local Session") { m.showTerminal(); m.addLocalSession() }
             Button("New SSH Session…") { m.askForSSHSession() }
-            Button("Rename Session…") { m.tab = .terminal; desk.startRenaming(desk.chosen) }
+            Button("Rename Session…") { m.showTerminal(); desk.startRenaming(desk.chosen) }
             Button("Delete Session") { m.deleteSession(desk.chosen) }.disabled(desk.list[desk.chosen]?.isBuiltIn != false)
             Divider()
             if desk.focused { Button("Clear") { desk.session.clear() }.keyboardShortcut("k") } else { Button("Clear") { desk.session.clear() } }

@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.2.0 — 2026-12-28 (Polish)
+
+- Forgiving Markdown parser: Roadmap and Today accept alternate headings (Completed, In Progress, Active Workstreams, Done, Next) alongside the canonical headings without changing how existing files parse.
+- Reminders: Create, toggle and remove reminders (title, time, optional script or link) stored in hub/reminders/reminders.json, scheduled as native macOS UserNotifications, shown in Plan → Today → Reminders using existing row components.
+- Scripts: New Scripts section inside Knowledge listing .zsh and .sh files from hub/scripts/, with syntax-highlighted preview, Copy, and Send to Terminal into the Terminal Drawer (staged, never auto-run).
+- Media previews: Records → Files previews images, animated GIFs, video, audio and PDF pages in the PREVIEW pane, with a thumbnail grid for image folders, SVG source text, size limits and a SHA-256-checked 1 GB cache.
+- Deep links: hubvessa:// links open tabs, files, folders, skills, scripts and roadmap stages, are clickable in Markdown and messages, and can be copied with Copy Link.
+- Build 24: Removed an unused preview-cache value so the release build has no Hubvessa warnings. The version stays 2.2.0.
+- Hub problem routing: openFolder() and readTelemetry() no longer set or clear hubProblem; only the hub check sets or clears that banner.
+
+## 2.1.1 — 2026-12-28 (File sync)
+
+- Build 22: Automatic file sync no longer sets or clears the hub problem banner, so a successful file listing cannot hide a problem reported by the hub check.
+- Records → Files and Fleet → 3D view and Graph re-read their folders on the existing hub check, so added, renamed and removed files and folders appear within a few seconds without Refresh.
+- A file or folder that disappears is removed from the list, the tree and the selected preview.
+- Top-level project folders inside the archive source are listed beside the named sources, without editing sources.json.
+
+## 2.1.0 — 2026-12-28 (Interface Overhaul)
+
+- **7-tab consolidation (14 → 7 top-level tabs, zero dropped features):**
+  - `Messages` (with a compact collapsible Attachments strip under the composer freeing the right column)
+  - `Plan` (segmented switcher: `Today | Roadmap | Planning`)
+  - `Projects` (standalone)
+  - `Records` (segmented switcher: `History | Files`)
+  - `Fleet` (segmented switcher: `Telemetry | 3D view | Graph`)
+  - `Knowledge` (segmented switcher: `Rules | Skills`, keeping `HARD RULE` on canvas)
+  - `Settings` (standalone)
+- **Bottom Terminal Drawer beneath all 7 tabs:** Header toggle (`Terminal Drawer` / `Hide Terminal`), `⌘J` toggle and `⌘2` open, draggable resize handle up to 55% window height (persisted across launches), live shells preserved across collapse and tab switches.
+- **Messages `Send to Terminal`:** Stages cleaned paste blocks at the prompt without auto-running and opens the bottom Terminal Drawer right beneath Messages without leaving the thread.
+- **Native macOS `ⓘ` info popovers:** Consistent trailing `ⓘ` button on every tab's action bar and in the Terminal Drawer header holding static reference/safety notes, with 0-byte diff to `Theme.swift` and all themes and blurred transparency unchanged.
+
 ## 2.0.0, your own hub
 
 - First start: Hubvessa asks where your hub should be and builds it on this Mac or another one, with the helper, the folders, the rules and guides, and a check of everything.

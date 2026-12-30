@@ -5,7 +5,7 @@ import HubvessaCore
 struct ProjectsSide: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("Bots propose and record checks. You agree to a goal and finish a project.") {
+        SideList() {
             Head("LISTS")
             ForEach(ProjectList.allCases, id: \.self) { l in SideRow(lit: m.projectPick.list == l) { m.projectPick.list = l; m.projectPick.form = nil; m.projectPick.problem = nil } _: { Name(l.title); Spacer(minLength: 4); Note(count(l)) } }
             Head("SHOW")
@@ -27,6 +27,12 @@ struct ProjectsStrip: View {
         Spacer()
         Btn("Ask \(HubNames.bot)") { m.askAbout(m.work.map { "the project “\($0.name)”" } ?? "a new project") }
         Btn("New project", .primary) { m.newProject() }.disabled(!m.online || !m.hubIsNew)
+        InfoButton("projects", label: "Projects", m: m) {
+            InfoSection("ROLES & FINISHING") {
+                Para("Bots propose and record checks. You agree to a goal and finish a project.")
+                Para("Each project tracks its goal, done criterion, checks, proof, and habits in one place. Only you agree to a goal and mark a project finished.")
+            }
+        }
     }
 }
 struct ProjectsTab: View {

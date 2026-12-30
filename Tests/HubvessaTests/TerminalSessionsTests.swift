@@ -40,7 +40,7 @@ final class TerminalListTests: Scratch {
         let m = try ready(); defer { m.finish() }; m.addLocalSession(); let id = m.desk.chosen; XCTAssertEqual(m.desk.name(id), "Local zsh 2"); XCTAssertEqual(m.desk.sessions.count, 3); XCTAssertEqual(m.desk.session.state, .idle); m.desk.session.fit(80, 24); try await until("a prompt") { m.desk.session.state == .prompt }
         m.desk.startRenaming(id); XCTAssertEqual(m.desk.newName, "Local zsh 2"); m.desk.newName = "   "; m.desk.finishRenaming(); XCTAssertEqual(m.desk.renaming, id); XCTAssertNotNil(m.desk.nameProblem); m.desk.newName = " Garden logs "; XCTAssertNil(m.desk.nameProblem); m.desk.finishRenaming(); XCTAssertNil(m.desk.renaming); XCTAssertEqual(m.desk.session.name, "Garden logs"); XCTAssertEqual(m.desk.session.state, .prompt, "its shell goes on")
         m.desk.startRenaming(id); m.desk.newName = "Other"; m.desk.stopRenaming(); XCTAssertEqual(m.desk.name(id), "Garden logs"); m.desk.startRenaming(.remote); m.desk.newName = "Studio"; m.desk.finishRenaming()
-        m.askForSSHSession(); XCTAssertEqual(m.tab, .terminal); m.desk.form = SSHForm(name: "Shed", host: "a b"); m.addSSHSession(); XCTAssertNotNil(m.desk.form?.problem); m.desk.form = SSHForm(name: "Shed", host: "shed.local", account: "sam"); m.addSSHSession(); XCTAssertNil(m.desk.form); XCTAssertEqual(m.desk.session.name, "Shed")
+        m.askForSSHSession(); XCTAssertTrue(m.drawerOpen); m.desk.form = SSHForm(name: "Shed", host: "a b"); m.addSSHSession(); XCTAssertNotNil(m.desk.form?.problem); m.desk.form = SSHForm(name: "Shed", host: "shed.local", account: "sam"); m.addSSHSession(); XCTAssertNil(m.desk.form); XCTAssertEqual(m.desk.session.name, "Shed")
         let n = try model(); XCTAssertEqual(n.desk.list.all.map(\.name), ["Local zsh", "Studio", "Garden logs", "Shed"]); XCTAssertEqual(n.desk.chosen, .local); XCTAssertEqual(n.desk.sessions.count, 4); XCTAssertEqual(n.desk.list.all[3].host, "shed.local")
     }
     func testDeletingEndsTheShellAndWaitsForIt() async throws {
@@ -109,7 +109,7 @@ extension WindowTests {
         } }
     }
     func testManySessionsFitTheSideList() async throws {
-        let m = try await terminal(); for i in 1...14 { try m.desk.add(i % 3 == 0 ? .remote : .local, name: i == 4 ? "A long name that does not fit in the list" : "Bed \(i)") }; m.tab = .terminal; m.desk.change(to: m.desk.list.all[9].id); try m.desk.rename(.local, "My everyday terminal with a name")
+        let m = try await terminal(); for i in 1...14 { try m.desk.add(i % 3 == 0 ? .remote : .local, name: i == 4 ? "A long name that does not fit in the list" : "Bed \(i)") }; m.showTerminal(); m.desk.change(to: m.desk.list.all[9].id); try m.desk.rename(.local, "My everyday terminal with a name")
         m.desk.session.show(.prompt, StagedBlock(paste: TerminalPaste("echo a")!, origin: TerminalOrigin(message: "m", thread: "t", title: "Garden", name: "N", sent: Demo.day.timeIntervalSince1970), language: "Zsh")); m.desk.form = SSHForm(problem: "The address a b is not a Mac's name or number. Put the account in its own field."); try await drawn(m, "sessions-many")
     }
     /// With the buttons and keys a person uses.

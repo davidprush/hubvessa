@@ -29,6 +29,11 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let shown = NSApp.windows.contains { $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible) && $0.contentView != nil }
         m.watchMessages(NSApp.isActive && !NSApp.isHidden && shown)
     }
+    func application(_ application: NSApplication, open urls: [URL]) {
+        MainActor.assumeIsolated {
+            for u in urls { Delegate.model?.openDeepLink(u, source: "app") }
+        }
+    }
     /// Closing the window leaves Hubvessa in the Dock, so a reply can still be announced.
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
     @MainActor func applicationWillTerminate(_ n: Notification) { Delegate.model?.finish() }
@@ -38,7 +43,8 @@ struct HubvessaApp: App {
     @StateObject private var model: AppModel
     init() { let m = AppModel(files: .standard(), announce: Notifier.announce); Delegate.model = m; _model = StateObject(wrappedValue: m) }
     var body: some Scene {
-        Window("Hubvessa", id: "main") { RootView(model).frame(minWidth: 1200, minHeight: 700).ignoresSafeArea() }
+        Window("Hubvessa", id: "main") { DeepLinkHost(model) }
+            .handlesExternalEvents(matching: ["*"])
             .windowStyle(.hiddenTitleBar).defaultSize(width: 1400, height: 780).commands { HubvessaCommands(model) }
     }
 }

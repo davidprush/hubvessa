@@ -12,7 +12,9 @@ public struct Request: Codable, Sendable {
         /// From 2.0.0: moving the hub to another Mac and back, one checked step at a time.
         case hub
         /// From 2.0.0: the bot list with both ways in, and the projects with their checks and habits.
-        case bots, board }
+        case bots, board
+        /// From 2.2.0: reminders stored in hub/reminders/.
+        case reminders }
     public var op: Op
     public var rev: Int?, thread: String?, limit: Int?, through: Int?, text: String?
     public var edit: PlanProposal?, message: Message?, id: String?, name: String?, offset: Int?, data: Data?, sha256: String?, pinned: Bool?, decision: Bool?, path: String?, mark: String?
@@ -22,6 +24,7 @@ public struct Request: Codable, Sendable {
     public var kinds: [SearchKind]?
     /// For hub: which step, and what it needs.
     public var ask: HubAsk?, bot: BotAsk?, board: BoardAsk?
+    public var reminder: ReminderAction?
     public init(_ op: Op) { self.op = op }
 }
 public struct Reply: Codable, Sendable {
@@ -37,6 +40,7 @@ public struct Reply: Codable, Sendable {
     public var narrowed: Bool?
     /// From 2.0.0: the helper's version and what the hub, its Coordinator and its first conversation are called.
     public var helper: String?, names: HubProfile?, hub: HubAnswer?, bots: BotAnswer?, board: Board?
+    public var reminders: [Reminder]?
     /// The bots that work with this hub, in every answer to sync once there are some.
     public var roster: Roster?
     public init() {}

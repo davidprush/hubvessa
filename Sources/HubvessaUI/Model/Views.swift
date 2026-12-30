@@ -16,6 +16,10 @@ struct GraphPick {
     var zoom = 1.0, panX = 0.0, panY = 0.0
     var missing = false
 }
+enum LinkedTarget: String, CaseIterable, Sendable {
+    case roadmap, history, files, telemetry, messages
+    var title: String { switch self { case .roadmap: "Roadmap"; case .history: "History"; case .files: "Files"; case .telemetry: "Telemetry"; case .messages: "Message" } }
+}
 
 extension AppModel {
     var sceneInput: SceneInput { SceneInput(records: records, telemetry: telemetry, messages: snap.messages + snap.pinned, thisMac: mac) }
@@ -33,17 +37,26 @@ extension AppModel {
     }
     func step(for n: SceneNode) -> Step? { n.step ?? project(for: n).map { SceneBuilder.step($0, jobs: telemetry?.jobs ?? [], soaks: telemetry?.soaks ?? []) } }
 
-    /// Opens the tab a node links to. It only moves to that tab and chooses what to show there; nothing is changed.
-    func openLinked(_ t: Tab, project: String?, name: String) {
-        switch t {
-        case .roadmap: if let p = project { roadmapPick.project = p }
-        case .history: historyPick = HistoryPick(); if let p = project { historyPick.project = p } else if name != HubNames.machine { historyPick.query = name; historyFound = records?.history.filter { [$0.project, $0.event, $0.by, $0.text].joined(separator: " ").localizedCaseInsensitiveContains(name) } }
+    /// Opens the destination a node links to. It only moves to that tab/segment and chooses what to show there; nothing is changed.
+    func openLinked(_ target: LinkedTarget, project: String?, name: String) {
+        switch target {
+        case .roadmap:
+            if let p = project { roadmapPick.project = p }
+            openPlan(.roadmap)
+        case .history:
+            historyPick = HistoryPick()
+            if let p = project { historyPick.project = p }
+            else if name != HubNames.machine { historyPick.query = name; historyFound = records?.history.filter { [$0.project, $0.event, $0.by, $0.text].joined(separator: " ").localizedCaseInsensitiveContains(name) } }
+            openRecords(.history)
         case .files:
             let want = project.map { SceneBuilder.key($0) }
             if let f = listings[""]?.folders.first(where: { $0.path == "projects" }), want != nil { folder = f.path }
-        default: break
+            openRecords(.files)
+        case .telemetry:
+            openFleet(.telemetry)
+        case .messages:
+            tab = .messages
         }
-        tab = t
     }
     /// Messages that name this node.
     func linkedMessages(_ name: String) -> [Message] {

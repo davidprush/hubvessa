@@ -18,7 +18,7 @@ import Vision
         }
     }
     func testGraphSelectedPillDoesNotCoverSearchTheSeedList() async throws {
-        let m = try await stage3(); m.tab = .graph
+        let m = try await stage3(); m.openFleet(.graph)
         XCTAssertNotNil(m.graphNode, "a node is selected, so the pill is shown")
         for (look, theme) in [(Preferences.Look.dark, "dark"), (.light, "light"), (.huddy, "huddy"), (.slate, "slate")] {
             for (n, s) in Self.sizes {

@@ -6,7 +6,13 @@ struct TelemetryPick { var view = 0, range = 0 }
 extension AppModel {
     func readTelemetry() async {
         async let mine = Task.detached { Reading.now() }.value
-        if let t = await ask(Request(.telemetry))?.telemetry { telemetry = t; hubProblem = nil }
+        let r = round
+        do {
+            let a = try await hub.call(Request(.telemetry))
+            if r == round, let t = a.telemetry { telemetry = t }
+        } catch {
+            if r == round, error is Unreachable { link = .offline(error.localizedDescription) }
+        }
         if demoReading == nil { thisMac = await mine } else { thisMac = demoReading }
     }
     var peak: Int { telemetry?.swap.filter { Calendar.current.isDate(Date(timeIntervalSince1970: $0.at), inSameDayAs: clock()) }.map(\.used).max() ?? telemetry?.now.swap ?? 0 }
@@ -23,7 +29,7 @@ private func tone(state: String) -> Tone { state == "done" ? .good : state == "r
 struct TelemetrySide: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("Read-only. Telemetry is collected on \(HubNames.machine) and never changes the desk Macs.") {
+        SideList() {
             Head("VIEWS")
             ForEach(Array(["Fleet", "Builds", "Soaks", "Swap", "Activity"].enumerated()), id: \.offset) { i, t in SideRow(lit: m.telemetryPick.view == i) { m.telemetryPick.view = i } _: { Name(t) } }
             Head("LATEST BY PROJECT")

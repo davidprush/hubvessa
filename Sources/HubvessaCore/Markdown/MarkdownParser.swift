@@ -189,14 +189,18 @@ public enum Markdown {
         }
         return linked(out)
     }
-    /// Only web and mail addresses can be clicked. A link to a file, a script or another app is shown as plain text.
-    public static func safe(_ u: URL) -> URL? { ["http", "https", "mailto"].contains(u.scheme?.lowercased() ?? "") ? u : nil }
+    /// Only web and mail addresses, and valid navigation links inside Hubvessa, can be clicked.
+    public static func safe(_ u: URL) -> URL? {
+        let s = u.scheme?.lowercased() ?? ""
+        if s == "hubvessa" { return DeepLink.parse(u) == nil ? nil : u }
+        return ["http", "https", "mailto"].contains(s) ? u : nil
+    }
     /// Web addresses written out in full become links too.
     private static func linked(_ runs: [Inline]) -> [Inline] {
         runs.flatMap { r -> [Inline] in
             guard !r.code, r.link == nil, r.text.contains("://") else { return [r] }
             var out: [Inline] = [], rest = Substring(r.text)
-            while let f = rest.range(of: "https?://[^\\s<>\"'`|\\])]+", options: [.regularExpression, .caseInsensitive]) {
+            while let f = rest.range(of: "(?:https?|hubvessa)://[^\\s<>\"'`|\\])]+", options: [.regularExpression, .caseInsensitive]) {
                 var end = f.upperBound; while end > f.lowerBound, ".,;:!?*_".contains(rest[rest.index(before: end)]) { end = rest.index(before: end) }
                 if f.lowerBound > rest.startIndex { var p = r; p.text = String(rest[..<f.lowerBound]); out.append(p) }
                 var l = r; l.text = String(rest[f.lowerBound..<end]); l.link = URL(string: l.text).flatMap(safe); out.append(l)

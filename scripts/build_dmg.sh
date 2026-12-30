@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.."
 root="$PWD"
 [[ "$(uname -m)" == arm64 ]] || { echo "Build this on an Apple Silicon Mac." >&2; exit 1; }
 
-# Source paths are replaced so nothing about the building Mac ends up in the app. Four jobs keep memory use low.
-flags=(-c release --arch arm64 -j 4 -Xswiftc -file-prefix-map -Xswiftc "$root=/hubvessa" -Xswiftc -gnone)
+# Source paths are replaced so nothing about the building Mac ends up in the app. Two jobs keep memory use low and stay under the 2 GB swap cap.
+flags=(-c release --arch arm64 -j 2 -Xswiftc -file-prefix-map -Xswiftc "$root=/hubvessa" -Xswiftc -gnone)
 swift build $flags --product Hubvessa
 swift build $flags --product hubvessactl
 bin="$(swift build $flags --show-bin-path)"

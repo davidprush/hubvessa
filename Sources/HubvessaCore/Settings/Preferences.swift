@@ -12,12 +12,15 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var notify = true, downloads = "", name = ""
     /// Where the library is exported to, which parts, and whether a ZIP is made too.
     public var library = "", libraryParts = LibraryPart.allCases, libraryZip = false
+    /// Saved height of the bottom Terminal Drawer in points.
+    public var drawerHeight: Double = 280
     public init() {}
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self), n = Preferences()
         func get<T: Decodable>(_ k: CodingKeys, _ v: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? v }
         look = get(.look, n.look); way = get(.way, n.way); localHost = get(.localHost, ""); sshHost = get(.sshHost, ""); account = get(.account, ""); helper = get(.helper, n.helper); notify = get(.notify, true); downloads = get(.downloads, ""); name = get(.name, "")
         library = get(.library, ""); libraryParts = get(.libraryParts, n.libraryParts); libraryZip = get(.libraryZip, false)
+        drawerHeight = get(.drawerHeight, 280)
     }
     public var address: Address { way == .mac ? .onThisMac(helper) : Address(host: way == .local ? localHost : sshHost, account: account, helper: helper) }
     public var folder: URL { downloads.isEmpty ? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Downloads/Hubvessa") : URL(fileURLWithPath: downloads) }
@@ -39,6 +42,6 @@ public struct LocalFiles: Sendable {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             let f = folder.appending(path: name)
             try JSONEncoder().encode(v).write(to: f, options: .atomic); try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: f.path)
-        } catch { throw HubError("Hubvessa could not save to \(folder.path). \(error.localizedDescription)") }
+        } catch { throw HubError("Hubvessa could not save to (folder.path). (error.localizedDescription)") }
     }
 }

@@ -7,7 +7,7 @@ import Vision
 
 @MainActor extension WindowTests {
     func planning() async throws -> AppModel {
-        let m = try await stage3(); m.tab = .planning; await m.lookAtHub(now: true); XCTAssertTrue(m.stage4); return m
+        let m = try await stage3(); m.openPlan(.planning); await m.lookAtHub(now: true); XCTAssertTrue(m.stage4); return m
     }
     /// Changes the file behind a waiting proposal, so approving it fails and writes nothing.
     func stale(_ p: PlanProposal) throws -> Data {

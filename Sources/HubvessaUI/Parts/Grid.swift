@@ -7,6 +7,9 @@ enum Cell { case name(String), text(String), tone(String, Tone), pill(String, To
 struct Rows<Row: Identifiable>: View {
     @Environment(\.pal) private var p
     let cols: [Col], rows: [Row], chosen: Row.ID?, gap: CGFloat, cells: (Row) -> [Cell], tap: (Row) -> Void
+    private var linkModel: AppModel?
+    private var linkFor: ((Row) -> String)?
+    func links(_ m: AppModel, _ f: @escaping (Row) -> String) -> Self { var c = self; c.linkModel = m; c.linkFor = f; return c }
     /// gap is the space between columns; a table whose columns are tight can use less than the usual 10.
     init(_ cols: [Col], _ rows: [Row], chosen: Row.ID? = nil, gap: CGFloat = 10, tap: @escaping (Row) -> Void = { _ in }, cells: @escaping (Row) -> [Cell]) { self.cols = cols; self.rows = rows; self.chosen = chosen; self.gap = gap; self.tap = tap; self.cells = cells }
     var body: some View {
@@ -20,7 +23,7 @@ struct Rows<Row: Identifiable>: View {
                     Button { tap(r) } label: {
                         HStack(spacing: gap) { ForEach(cols.indices, id: \.self) { i in face(c[i]).frame(width: wide[i], alignment: .leading) } }.environment(\.pal, on ? p.selected : p)
                             .padding(.horizontal, 6).frame(height: 27).background(RoundedRectangle(cornerRadius: p.native ? 5 : 0).fill(on ? p.sel : .clear)).overlay(alignment: .bottom) { p.faint.frame(height: p.hair) }.contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).modifier(CopyLinkMenu(link: linkFor?(r), m: linkModel))
                 } } }
             }
         }
@@ -38,11 +41,11 @@ struct Rows<Row: Identifiable>: View {
 struct SideList<C: View>: View {
     let foot: String
     @ViewBuilder var content: C
-    init(_ foot: String, @ViewBuilder _ c: () -> C) { self.foot = foot; content = c() }
+    init(_ foot: String = "", @ViewBuilder _ c: () -> C) { self.foot = foot; content = c() }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ScrollView { VStack(alignment: .leading, spacing: 6) { content }.padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading) }.padding(.horizontal, -6).frame(maxHeight: .infinity)
-            Para(foot)
+            if !foot.isEmpty { Para(foot) }
         }
     }
 }

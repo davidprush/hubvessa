@@ -10,15 +10,13 @@ extension AppModel {
 struct SkillsSide: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("Skills are reusable procedures. Nothing here is created or changed by the app.") {
+        SideList() {
             Head("LIBRARY")
             SideRow(lit: !m.skillsPick.proposals) { m.skillsPick.proposals = false } _: { Dot(.accent); Name("Shared skill library"); Spacer(minLength: 4); Note("\(m.records?.skills.count ?? 0)") }
             SideRow(lit: m.skillsPick.proposals) { m.skillsPick.proposals = true } _: { Dot(.warn); Name("Proposed changes"); Spacer(minLength: 4); Note("\(m.records?.proposals.count ?? 0)") }
             Head("USED BY")
             SideRow(lit: m.skillsPick.usedBy == nil) { m.skillsPick.usedBy = nil } _: { Name("Everyone") }
             ForEach(Set((m.records?.skills ?? []).flatMap(\.usedBy)).sorted(), id: \.self) { x in SideRow(lit: m.skillsPick.usedBy == x) { m.skillsPick.usedBy = x } _: { Name(x) } }
-            Head("CHANGE RULE")
-            Para("Skills change only when you say so. A bot may propose a change; it waits until you approve it.")
         }
     }
 }
@@ -41,7 +39,7 @@ struct SkillsTab: View {
                 if !m.skillsPick.proposals {
                     Panel("SHARED SKILL LIBRARY", "\(m.skills.count) skills", fill: true) {
                         if m.skills.isEmpty { Vacant("No matches", "Every word has to be in the skill.") }
-                        else { Rows([Col("Skill", 2.2), Col("Library", 0.8), Col("Used by", 1.7), Col("Last changed")], m.skills, chosen: m.skill?.id) { m.skillsPick.skill = $0.id } cells: { [.name($0.name), .text($0.library), .text($0.usedBy.joined(separator: ", ")), .text($0.changed)] } }
+                        else { Rows([Col("Skill", 2.2), Col("Library", 0.8), Col("Used by", 1.7), Col("Last changed")], m.skills, chosen: m.skill?.id) { m.skillsPick.skill = $0.id } cells: { [.name($0.name), .text($0.library), .text($0.usedBy.joined(separator: ", ")), .text($0.changed)] }.links(m) { DeepLink.skill($0) } }
                     }
                     if m.records?.proposals.isEmpty == false { Panel("PROPOSED CHANGES", "waiting for you") { proposals.frame(height: 82) } }
                 } else { Panel("PROPOSED CHANGES", "waiting for you", fill: true) { if m.records?.proposals.isEmpty != false { Vacant("Nothing proposed", "A proposed change is shown here and applied only when you say so.") } else { proposals } } }
@@ -49,7 +47,7 @@ struct SkillsTab: View {
                 let s = m.skill
                 Panel("SELECTED", s?.name ?? "") {
                     Pair("Library", s?.library ?? "—"); Pair("Used by", s?.usedBy.joined(separator: ", ").or("not given") ?? "—"); Pair("Last changed", s?.changed ?? "—"); Pair("Changed by", s?.by.or("not given") ?? "—"); Pair("Version", s?.version.or("not given") ?? "—")
-                }
+                }.copyLink(m, s.map { DeepLink.skill($0) })
                 Panel("WHAT IT COVERS") { Para(s?.about.or("No description.") ?? "").lineLimit(5) }
                 Panel("CHANGES", "append-only", fill: true) { Bullets(s?.changes ?? [], .cyan, empty: "No changes recorded.") }
             }

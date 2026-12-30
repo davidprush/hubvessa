@@ -91,7 +91,7 @@ final class Stage4Tests: Scratch {
 
 @MainActor extension WindowTests {
     func testStage4InEveryThemeAtEverySize() async throws {
-        let m = try await stage3(); m.tab = .planning; await m.lookAtHub(now: true)
+        let m = try await stage3(); m.openPlan(.planning); await m.lookAtHub(now: true)
         XCTAssertTrue(m.stage4); XCTAssertFalse(m.proposals.isEmpty, "demo proposals are shown")
         for (look, theme) in [(Preferences.Look.dark, "dark"), (.light, "light"), (.huddy, "huddy"), (.slate, "slate")] {
             for (n, s) in Self.sizes { for pg in PlanPage.allCases {
@@ -104,7 +104,7 @@ final class Stage4Tests: Scratch {
         m.planningPick.composing = false
     }
     func testStage4FollowsMacOS() async throws {
-        _ = NSApplication.shared; let m = try await stage3(); m.tab = .planning; await m.lookAtHub(now: true); XCTAssertEqual(m.prefs.look, .system)
+        _ = NSApplication.shared; let m = try await stage3(); m.openPlan(.planning); await m.lookAtHub(now: true); XCTAssertEqual(m.prefs.look, .system)
         let was = NSApp.appearance, watch = Appearance(m); defer { NSApp.appearance = was; withExtendedLifetime(watch) {} }
         for (name, look, theme) in [("dark", NSAppearance.Name.darkAqua, Palette.dark), ("light", .aqua, .light)] {
             NSApp.appearance = NSAppearance(named: look); for _ in 0..<40 where m.palette != theme { try await Task.sleep(for: .milliseconds(25)) }
@@ -113,7 +113,7 @@ final class Stage4Tests: Scratch {
         m.planningPick.page = .plans
     }
     func testDecidingInTheAppAsksFirstAndRejectingWritesNothing() async throws {
-        let m = try await stage3(); m.tab = .planning; await m.lookAtHub(now: true)
+        let m = try await stage3(); m.openPlan(.planning); await m.lookAtHub(now: true)
         let p = try XCTUnwrap(m.waitingProposals.first), file = folder.appending(path: "hub").appending(path: p.path), before = try Data(contentsOf: file)
         m.decide(p, approve: false); XCTAssertNotNil(m.dialog, "rejecting asks first"); XCTAssertEqual(m.proposals.first { $0.id == p.id }?.state, .waiting)
         m.dialog = nil

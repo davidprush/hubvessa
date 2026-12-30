@@ -178,17 +178,17 @@ final class Said: @unchecked Sendable {
     // MARK: The model
 
     func testTabsAndTheirOrder() {
-        XCTAssertEqual(HubvessaUI.Tab.allCases.prefix(4).map(\.title), ["Messages", "Terminal", "Roadmap", "Planning"]); XCTAssertEqual(HubvessaUI.Tab.allCases.last, .settings); XCTAssertTrue(HubvessaUI.Tab.terminal.works); XCTAssertFalse(HubvessaUI.Tab.terminal.reads)
+        XCTAssertEqual(HubvessaUI.Tab.allCases.map(\.title), ["Messages", "Plan", "Projects", "Records", "Fleet", "Knowledge", "Settings"]); XCTAssertEqual(HubvessaUI.Tab.allCases.last, .settings)
     }
     func testTheSwitcherKnowsTheTabsKeys() throws {
-        let m = try model(), all = Switcher.items(m); XCTAssertEqual(all.first { $0.id == "tab.messages" }?.keys, "⌘1"); XCTAssertEqual(all.first { $0.id == "tab.terminal" }?.keys, "⌘2"); m.toggleSwitcher(); m.switcher?.query = "term"; _ = m.switcherKey(36); XCTAssertEqual(m.tab, .terminal)
+        let m = try model(), all = Switcher.items(m); XCTAssertEqual(all.first { $0.id == "tab.messages" }?.keys, "⌘1"); XCTAssertEqual(all.first { $0.id == "terminal" }?.keys, "⌘J"); m.toggleSwitcher(); m.switcher?.query = "term"; _ = m.switcherKey(36); XCTAssertTrue(m.drawerOpen)
     }
     func testACodeCardGoesToTheTerminalAndBack() async throws {
         let m = try model(); try PolishDemo.fill(hub); await m.refresh(); let x = try XCTUnwrap(m.snap.messages.first { $0.body.contains("Here is the block") })
-        XCTAssertFalse(m.desk.live, "only the app itself starts shells"); m.sendToTerminal(CodeBlock(.zsh, PolishDemo.block + "\n"), from: x); XCTAssertEqual(m.tab, .terminal); let b = try XCTUnwrap(m.desk.session.staged); XCTAssertEqual(b.paste.text, PolishDemo.block); XCTAssertEqual(b.origin.title, HubNames.bot); XCTAssertEqual(b.origin.message, x.id); XCTAssertNil(m.desk.session.pty)
+        XCTAssertFalse(m.desk.live, "only the app itself starts shells"); m.sendToTerminal(CodeBlock(.zsh, PolishDemo.block + "\n"), from: x); XCTAssertEqual(m.tab, .messages); XCTAssertTrue(m.drawerOpen); let b = try XCTUnwrap(m.desk.session.staged); XCTAssertEqual(b.paste.text, PolishDemo.block); XCTAssertEqual(b.origin.title, HubNames.bot); XCTAssertEqual(b.origin.message, x.id); XCTAssertNil(m.desk.session.pty)
         m.backToMessage(); XCTAssertEqual(m.tab, .messages); try await until("outlined") { m.focus == x.id }; XCTAssertNotNil(m.desk.session.staged, "still at the prompt")
         m.open("decisions"); await m.refresh(); m.showTerminal(); m.backToMessage(); try await until("its own conversation") { m.thread == HubNames.key && m.focus == x.id }
-        m.desk.session.clearPrompt(); XCTAssertNil(m.desk.session.staged); m.showTerminal(); m.backToMessage(); XCTAssertEqual(m.tab, .terminal, "nothing to go back to")
+        m.desk.session.clearPrompt(); XCTAssertNil(m.desk.session.staged); m.showTerminal(); m.backToMessage(); XCTAssertTrue(m.drawerOpen, "drawer stays open when nothing to go back to")
         m.sendToTerminal(CodeBlock(.zsh, "\n"), from: x); XCTAssertNil(m.desk.session.staged)
     }
     func testHubMachineSSHSaysWhatIsMissingAndUsesSettings() async throws {

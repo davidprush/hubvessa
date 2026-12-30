@@ -33,7 +33,7 @@ public struct Day: Codable, Equatable, Identifiable, Sendable {
         if let i = s.place("Note") ?? s.places(["daily note", "summary"]).first { used.insert(i); note = s.parts[i].text }
         log = list("Log", ["timeline", "activity"]); unread = s.unread(used)
     }
-    private static let lists: [([String], Bool)] = [(["today's plan", "todays plan", "tasks", "to do", "todo"], false), (["in progress", "active workstreams"], false), (["completed", "done", "shipped"], true)]
+    private static let lists: [([String], Bool)] = [(["today's plan", "todays plan", "tasks", "to do", "todo"], false), (["in progress", "active workstreams"], false), (["next", "up next", "next up"], false), (["completed", "done", "shipped"], true)]
     /// "[x] Text · note". A line without a box is an item only where its heading says whether it is done.
     static func item(_ b: String, done: Bool? = nil) -> PlanItem? {
         let m = b.wholeMatch(of: /\[([ xX])\]\s*(.*)/); guard m != nil || done != nil else { return nil }

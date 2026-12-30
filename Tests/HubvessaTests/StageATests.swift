@@ -45,9 +45,9 @@ final class StoreThreeTests: Scratch {
 final class HelperFileTests: Scratch {
     func helper(_ n: String, _ body: String) throws -> URL { let u = folder.appending(path: n); try Data("#!/bin/sh\n\(body)\n".utf8).write(to: u); return u }
     func testTheHelperIsCheckedPlacedAndTheEarlierOneKept() async throws {
-        let s = HubShell(.onThisMac()), d = folder.appending(path: "it's here/bin/hubvessactl").path, one = try HelperFile(helper("one", "echo 1.9.0")), two = try HelperFile(helper("two", "echo 2.0.0"))
+        let s = HubShell(.onThisMac()), d = folder.appending(path: "it's here/bin/hubvessactl").path, one = try HelperFile(helper("one", "echo 1.9.0")), two = try HelperFile(helper("two", "echo \(HelperVersion.current)"))
         let a = try await one.install(s, at: d); XCTAssertEqual(a, .init(changed: true, kept: nil, version: "1.9.0")); let same = try await one.install(s, at: d); XCTAssertEqual(same, .init(changed: false, kept: nil, version: "1.9.0"))
-        let b = try await two.install(s, at: d); XCTAssertEqual(b.version, "2.0.0"); XCTAssertEqual(try Checksum.of(file: URL(fileURLWithPath: d)), two.sha256); XCTAssertEqual(try Checksum.of(file: URL(fileURLWithPath: XCTUnwrap(b.kept))), one.sha256)
+        let b = try await two.install(s, at: d); XCTAssertEqual(b.version, HelperVersion.current); XCTAssertEqual(try Checksum.of(file: URL(fileURLWithPath: d)), two.sha256); XCTAssertEqual(try Checksum.of(file: URL(fileURLWithPath: XCTUnwrap(b.kept))), one.sha256)
         let bad = try HelperFile(helper("bad", "exit 3")); do { _ = try await bad.install(s, at: d); XCTFail() } catch { XCTAssertTrue(error.localizedDescription.contains("nothing was changed")) }
         XCTAssertEqual(try Checksum.of(file: URL(fileURLWithPath: d)), two.sha256); XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: (d as NSString).deletingLastPathComponent).filter { $0.contains(".new-") }, [])
     }
@@ -55,7 +55,7 @@ final class HelperFileTests: Scratch {
         let bin = Bundle(for: Self.self).bundleURL.deletingLastPathComponent().appending(path: "hubvessactl"), a = Address.onThisMac(bin.path); XCTAssertNil(a.problem); XCTAssertEqual(a.commands(keys: [folder]), [[bin.path, "serve"]])
         let none = HubLink(.onThisMac(folder.appending(path: "none").path)); do { _ = try await none.call(Request(.hello)); XCTFail() } catch { XCTAssertTrue(error is Unreachable); XCTAssertTrue(error.localizedDescription.contains("no hub yet")) }
         let link = HubLink(commands: [["/usr/bin/env", "HUBVESSA_STORE=\(folder.path)/store", bin.path, "serve"]], place: "this Mac"); defer { link.close() }
-        var q = Request(.send); q.message = message("From this Mac"); let r = try await link.call(q); XCTAssertEqual(r.message?.delivery, .stored); let h = try await link.call(Request(.hello)); XCTAssertEqual(h.helper, "2.0.0"); XCTAssertEqual(h.names?.key, HubNames.key)
+        var q = Request(.send); q.message = message("From this Mac"); let r = try await link.call(q); XCTAssertEqual(r.message?.delivery, .stored); let h = try await link.call(Request(.hello)); XCTAssertEqual(h.helper, HelperVersion.current); XCTAssertEqual(h.names?.key, HubNames.key)
         var p = Preferences(); p.way = .mac; XCTAssertTrue(p.address.here); XCTAssertEqual(try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(p)).way, .mac)
     }
     func testAStepThatHangsIsStopped() async throws { do { _ = try await HubShell(.onThisMac()).run("exec sleep 30", within: 0.4); XCTFail() } catch { XCTAssertTrue(error.localizedDescription.contains("longer")) } }

@@ -223,7 +223,7 @@ extension WindowTests {
     }
     func testOtherTabsForTheRecord() async throws {
         let m = try await loaded()
-        for (look, theme) in [(Preferences.Look.dark, "dark"), (.light, "light")] { for t in [HubvessaUI.Tab.planning, .roadmap] {
+        for (look, theme) in [(Preferences.Look.dark, "dark"), (.light, "light")] { for seg in [PlanSegment.planning, .roadmap] { m.openPlan(seg); let t = HubvessaUI.Tab.plan;
             m.setLook(look); m.tab = t; await m.lookAtHub(now: true); let (win, v) = try await opened(m, Self.sizes[0].1); defer { win.orderOut(nil); win.contentView = nil }
             let r = bitmap(v); XCTAssertEqual(squares(r, m.palette), []); try keep(r, "\(t.rawValue)-\(theme)")
         } }

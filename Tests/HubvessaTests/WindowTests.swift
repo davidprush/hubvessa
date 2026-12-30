@@ -88,7 +88,7 @@ import SwiftUI
         link?.on = true; let m = try model(demo: true); m.drafts = Drafts(); m.setLook(look); await m.refresh(); let size = Self.sizes[2].1, end = look == .huddy ? "" : "-" + look.rawValue
         m.typed = "This stays while \(HubNames.machine) is away."; let f = folder.appending(path: "seed-list.csv"); try Data("seed".utf8).write(to: f); m.attach([f]); link.on = false; await m.deliver(); XCTAssertFalse(m.online); _ = try await picture(m, "state-not-connected" + end, size)
         m.tab = .settings; m.link = .offline(HubLink.explain("Host key verification failed.", "a-rather-long-name.local")); _ = try await picture(m, "state-settings-not-connected" + end, size); link.on = true
-        for t in [HubvessaUI.Tab.planning, .view3D, .graph] { m.tab = t; _ = try await picture(m, "state-later-\(t == .view3D ? "3d-view" : t.rawValue)" + end, size) }
+        m.openPlan(.planning); _ = try await picture(m, "state-later-planning" + end, size); m.openFleet(.view3D); _ = try await picture(m, "state-later-3d-view" + end, size); m.openFleet(.graph); _ = try await picture(m, "state-later-graph" + end, size)
         m.tab = .messages; await m.refresh(); m.problem = nil; m.query = "planting"; m.found = try hub.search("planting"); _ = try await picture(m, "state-search" + end, size)
         m.dialog = Dialog(title: "Replace reuse-map.md?", text: "A file with this name is already in Hubvessa.", ok: "Replace", bad: true, action: nil); _ = try await picture(m, "state-replace" + end, size)
         let empty = AppModel(files: LocalFiles(folder.appending(path: "new")), mac: Demo.mac, connect: { HubLink($0, keys: []) }); empty.setLook(look); await empty.refresh(); _ = try await picture(empty, "state-first-open" + end, size)

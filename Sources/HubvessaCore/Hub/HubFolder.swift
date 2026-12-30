@@ -6,6 +6,8 @@ public struct HubFile: Codable, Equatable, Identifiable, Sendable {
     public var id: String { path }
     public var kind: String {
         let e = (name as NSString).pathExtension.lowercased()
+        let media = MediaKind(name: name)
+        if [.image, .video, .audio].contains(media) { return media.title }
         return ["md": "Markdown", "txt": "Text", "log": "Log", "csv": "CSV", "json": "JSON", "jsonl": "JSON lines", "pdf": "PDF", "png": "Image", "jpg": "Image", "dmg": "Disk image", "zip": "Archive", "swift": "Swift", "sh": "Script", "zsh": "Script"][e] ?? (e.isEmpty ? "File" : String(e.uppercased().prefix(8)))
     }
 }
@@ -35,6 +37,23 @@ public struct HubFolder: Sendable {
     public var root: URL { base.appending(path: "hub") }
     public var sources: Sources { (try? Data(contentsOf: base.appending(path: "sources.json"))).flatMap { try? JSONDecoder().decode(Sources.self, from: $0) } ?? Sources() }
 
+
+    /// The archive source, when sources.json names one. Top-level project folders there are shown beside the named sources.
+    static func archiveRoot(_ s: Sources) -> URL? {
+        guard let a = s.folders.first(where: { $0.name == "archive" }) else { return nil }
+        let u = Sources.url(a.path)
+        return facts(u)?.folder == true ? u : nil
+    }
+    /// Top-level folders inside the archive source that are not already a hub folder or a named source.
+    func discovered(_ s: Sources, already: [String]) -> [String] {
+        guard let archive = Self.archiveRoot(s) else { return [] }
+        let known = Set(already)
+        return names(archive).filter { n in
+            guard !known.contains(n), !Self.isPrivate(n) else { return false }
+            return Self.facts(archive.appending(path: n))?.folder == true
+        }
+    }
+
     /// Hidden files and anything that looks like a key or a password file are never listed, searched, shown or sent.
     static func isPrivate(_ n: String) -> Bool {
         let l = n.lowercased()
@@ -45,7 +64,12 @@ public struct HubFolder: Sendable {
         let parts = path.split(separator: "/", omittingEmptySubsequences: true).map(String.init), no = HubError("That is not in the hub's folders.")
         guard !path.contains("\0"), !parts.contains(where: { $0 == ".." || Self.isPrivate($0) }) else { throw no }
         var top = root, rest = parts[...]
-        if let f = parts.first, let s = (known ?? sources).folders.first(where: { $0.name == f }) { top = Sources.url(s.path); rest = rest.dropFirst() }
+        let knownSources = known ?? sources
+        if let f = parts.first, let s = knownSources.folders.first(where: { $0.name == f }) { top = Sources.url(s.path); rest = rest.dropFirst() }
+        else if let f = parts.first, !FileManager.default.fileExists(atPath: root.appending(path: f).path), let archive = Self.archiveRoot(knownSources) {
+            let found = archive.appending(path: f)
+            if Self.facts(found)?.folder == true, !Self.isPrivate(f) { top = found; rest = rest.dropFirst() }
+        }
         let u = rest.reduce(top) { $0.appending(path: $1) }
         func real(_ u: URL) -> String? { realpath(u.path, nil).map { p in defer { free(p) }; return String(cString: p) } }
         guard let r = real(u) else { throw HubError("\(parts.last ?? "The hub folder") is not on \(HubNames.machine).") }
@@ -63,7 +87,10 @@ public struct HubFolder: Sendable {
     public func list(_ path: String) throws -> Listing {
         let path = path.split(separator: "/").joined(separator: "/")
         var l = Listing(path: path), all = path.isEmpty ? (try? place(path)).map { names($0) } ?? [] : names(try place(path)), room = 32 << 20; let s = sources
-        if path.isEmpty { all += s.folders.map(\.name).filter { !Self.isPrivate($0) && !all.contains($0) } }
+        if path.isEmpty {
+            all += s.folders.map(\.name).filter { !Self.isPrivate($0) && !all.contains($0) }
+            all += discovered(s, already: all)
+        }
         l.cut = all.count > 2000
         for n in all.prefix(2000) {
             let p = path.isEmpty ? n : "\(path)/\(n)"

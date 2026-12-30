@@ -38,6 +38,7 @@ public struct Service: Sendable {
             case .hub: guard let a = q.ask, side == .owner else { throw HubError("There was no step to take.") }; r.hub = try HubMoveDesk(hub.base).answer(a)
             case .bots: guard let a = q.bot, side == .owner else { throw HubError("There was no step to take.") }; r.bots = try BotDesk(hub.base).answer(a)
             case .board: guard let a = q.board else { throw HubError("There was no step to take.") }; r.board = try BoardFile(hub.base).answer(a, owner: side == .owner, by: side == .owner ? ThisMac.person : HubNames.bot)
+            case .reminders: guard let a = q.reminder else { throw HubError("There was no reminder action.") }; r.reminders = try ReminderStore(hub.root).answer(a)
             case .plans, .proposals, .propose, .approve, .reject:
                 let store = ProposalStore(hub: hub)
                 if q.op == .plans || q.op == .proposals { store.recover() }

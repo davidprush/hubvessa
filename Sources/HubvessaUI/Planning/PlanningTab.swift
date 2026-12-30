@@ -7,7 +7,7 @@ func stateTone(_ s: ProposalState) -> Tone { s == .waiting ? .warn : s == .appro
 struct PlanningSide: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("Proposals wait for you. Nothing in the roadmap or plans is written until you approve.") {
+        SideList() {
             Head("PLANNING")
             ForEach(PlanPage.allCases, id: \.self) { pg in
                 SideRow(lit: m.planningPick.page == pg) { m.planningPick.page = pg } _: { Dot(pg == .plans ? .accent : .plain); Name(pg.title); Spacer(minLength: 4)
@@ -31,9 +31,20 @@ struct PlanningSide: View {
 struct PlanningStrip: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        Pill(.plum, "STAGE 4"); Pill(.warn, "WRITES WAIT FOR YOUR APPROVAL")
-        if !m.waitingProposals.isEmpty { Pill(.accent, "\(m.waitingProposals.count) PROPOSED · WAITING FOR YOU") }
-        Spacer()
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Pill(.plum, "STAGE 4")
+                Pill(.warn, "WRITES WAIT FOR YOUR APPROVAL")
+                if !m.waitingProposals.isEmpty { Pill(.accent, "\(m.waitingProposals.count) PROPOSED · WAITING FOR YOU") }
+            }
+            HStack(spacing: 8) {
+                Pill(.warn, "APPROVAL REQUIRED")
+                if !m.waitingProposals.isEmpty { Pill(.accent, "\(m.waitingProposals.count) WAITING") }
+            }
+            if !m.waitingProposals.isEmpty { Pill(.accent, "\(m.waitingProposals.count) WAITING") }
+            else { EmptyView() }
+        }
+        Spacer(minLength: 4)
         Segments(PlanPage.allCases.map(\.title), m.planningPick.page.rawValue) { m.planningPick.page = PlanPage(rawValue: $0) ?? .plans }
         if m.planningPick.page == .plans { Btn(m.planningPick.composing ? "Close proposal" : "Propose an edit") { m.planningPick.composing.toggle() }.disabled(!m.stage4 || m.planTargets.isEmpty) }
     }
@@ -67,9 +78,6 @@ struct PlansPage: View {
 struct PlansOverview: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        Panel("HOW PLANS CONNECT", "roadmap, stages, checklist, done criteria") {
-            Para("Roadmap → stages → daily checklist → done criteria. Each checklist item points to one stage, and each stage waits for its one-line done criterion from you.").lineLimit(2)
-        }
         if let r = m.records?.roadmaps.first {
             Panel("STAGES · HUB", "roadmap \(r.version) · as written") {
                 HStack(spacing: 8) { ForEach(Array(r.stages.prefix(5).enumerated()), id: \.element.id) { _, s in
@@ -166,15 +174,6 @@ struct RolesPage: View {
                     }.buttonStyle(.plain).accessibilityElement(children: .combine)
                 } }.frame(maxHeight: .infinity)
             }.frame(maxHeight: .infinity)
-            Panel("HOW A REQUEST MOVES THROUGH THE ROLES", "") {
-                HStack(spacing: 6) { ForEach(Array(Roles.flow.enumerated()), id: \.offset) { i, f in
-                    VStack(spacing: 2) { Name(f.who); Note(f.what).lineLimit(2).multilineTextAlignment(.center) }.padding(8).frame(maxWidth: .infinity)
-                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(p.ac.opacity(0.6)))
-                    if i < Roles.flow.count - 1 { Text("→").foregroundStyle(p.ac) }
-                } }
-                HStack(spacing: 14) { ForEach(Roles.notes, id: \.self) { Note($0) } }
-            }
-            Panel("LIMITS", "") { Para(Roles.limits).lineLimit(3) }
         }
     }
 }
@@ -196,19 +195,11 @@ struct ConnectionsPage: View {
 struct GuardrailsPage: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        Halves("guardrails", 0.34) {
-            Panel("GUARDRAILS", "changes that write wait for your approval", fill: true) {
-                ScrollView { VStack(alignment: .leading, spacing: 8) { ForEach(Guardrails.all) { g in
-                    VStack(alignment: .leading, spacing: 3) { HStack { Name(g.name); Spacer(); Pill(g.state == "none" || g.state.contains("read") || g.state == "append-only" ? .plain : .warn, g.state.uppercased()) }; Para(g.detail).lineLimit(3) }
-                        .padding(8).frame(maxWidth: .infinity, alignment: .leading).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.3)))
-                } } }
-            }
-        } right: {
-            Panel("READ-ONLY", "stays as it is", fill: true) {
-                ForEach(["Rules", "Skills", "History", "Files", "Telemetry", "3D view", "Graph"], id: \.self) { t in HStack { Dot(.plain); Name(t); Spacer(); Note("read-only") } }
-                Para("Planning can propose changes only to the roadmap and the daily plans, and writes them only after you approve.").lineLimit(4)
-                Spacer(minLength: 0)
-            }
+        Panel("GUARDRAILS", "changes that write wait for your approval", fill: true) {
+            ScrollView { VStack(alignment: .leading, spacing: 8) { ForEach(Guardrails.all) { g in
+                VStack(alignment: .leading, spacing: 3) { HStack { Name(g.name); Spacer(); Pill(g.state == "none" || g.state.contains("read") || g.state == "append-only" ? .plain : .warn, g.state.uppercased()) }; Para(g.detail).lineLimit(3) }
+                    .padding(8).frame(maxWidth: .infinity, alignment: .leading).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.secondary.opacity(0.3)))
+            } } }
         }
     }
 }

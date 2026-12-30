@@ -6,9 +6,9 @@ import SwiftUI
 
 extension WindowTests {
     func testFourteenTabsFitTheSmallestWindowInEveryTheme() async throws {
-        let m = try await staffed(); XCTAssertEqual(HubvessaUI.Tab.allCases.count, 14); XCTAssertEqual(Array(HubvessaUI.Tab.allCases.suffix(3)), [.skills, .projects, .settings])
+        let m = try await staffed(); XCTAssertEqual(HubvessaUI.Tab.allCases.count, 7); XCTAssertEqual(HubvessaUI.Tab.allCases, [.messages, .plan, .projects, .records, .fleet, .knowledge, .settings])
         for t in HubvessaUI.Tab.allCases { m.tab = t; await m.lookAtHub(now: true) }
-        for (l, n) in Self.looks { m.setLook(l); for t in HubvessaUI.Tab.allCases { m.tab = t; try await drawn(m, "smallest-\(t.rawValue.replacingOccurrences(of: " ", with: "-"))-\(n)", Self.sizes[2].1, full: t != .terminal) } }
+        for (l, n) in Self.looks { m.setLook(l); for t in HubvessaUI.Tab.allCases { m.tab = t; try await drawn(m, "smallest-\(t.rawValue.replacingOccurrences(of: " ", with: "-"))-\(n)", Self.sizes[2].1, full: true) } }
     }
     func testProjectsInEveryThemeAndSize() async throws {
         let m = try await staffed(); m.tab = .projects

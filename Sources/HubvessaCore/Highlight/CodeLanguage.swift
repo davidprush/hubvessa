@@ -1,7 +1,7 @@
 // The languages a code card knows by name.
 import Foundation
 
-public enum CodeLanguage: String, CaseIterable, Sendable { case zsh, bash, shell, swift, json, python, markdown, diff, other
+public enum CodeLanguage: String, Codable, CaseIterable, Sendable { case zsh, bash, shell, swift, json, python, markdown, diff, other
     /// Takes the word after the opening fence. Code without one is recognised by its first line when that names a shell or Python.
     public init(info: String, code: String = "") {
         let w = info.split(whereSeparator: { $0.isWhitespace || $0 == "{" || $0 == "," }).first?.lowercased() ?? ""

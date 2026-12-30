@@ -66,8 +66,14 @@ import HubvessaCore
 struct SSHForm: Equatable { var name = "", host = "", account = "", problem: String? }
 /// Lets a code card send its block, without drawing the message again when something else changes.
 struct Handoff: Equatable {
-    let model: AppModel, message: Message
-    nonisolated static func == (a: Handoff, b: Handoff) -> Bool { a.model === b.model && a.message.id == b.message.id }
+    let model: AppModel, message: Message?, script: HubScript?
+    init(model: AppModel, message: Message) { self.model = model; self.message = message; self.script = nil }
+    init(model: AppModel, script: HubScript) { self.model = model; self.message = nil; self.script = script }
+    @MainActor func send(_ c: CodeBlock) {
+        if let message { model.sendToTerminal(c, from: message) }
+        else if let script { model.sendToTerminal(c, from: script) }
+    }
+    nonisolated static func == (a: Handoff, b: Handoff) -> Bool { a.model === b.model && a.message?.id == b.message?.id && a.script?.id == b.script?.id }
 }
 private struct HandoffKey: EnvironmentKey { static let defaultValue: Handoff? = nil }
 extension EnvironmentValues { var handoff: Handoff? { get { self[HandoffKey.self] } set { self[HandoffKey.self] = newValue } } }
@@ -84,10 +90,19 @@ extension AppModel {
         guard let p = TerminalPaste(c.code) else { say("There is nothing in that block to send"); return }
         let title = snap.threads.first { $0.id == x.thread }?.title ?? x.thread.capitalized
         desk.session.stage(StagedBlock(paste: p, origin: TerminalOrigin(message: x.id, thread: x.thread, title: title, name: x.name, sent: x.sent), language: c.language.title))
-        tab = .terminal; desk.focus()
+        drawerOpen = true; desk.focus()
     }
-    func showTerminal() { tab = .terminal; desk.focus() }
-    func backToMessage() { if let o = desk.session.staged?.origin { reveal(o.message, in: o.thread) } }
+    func showTerminal() { drawerOpen = true; desk.focus() }
+    func sendToTerminal(_ c: CodeBlock, from s: HubScript) {
+        guard let p = TerminalPaste(c.code) else { say("There is nothing in that script to send"); return }
+        desk.session.stage(StagedBlock(paste: p, origin: TerminalOrigin(message: "", thread: "", title: s.path, name: s.name, sent: s.changed), language: c.language.title))
+        drawerOpen = true; desk.focus()
+    }
+    func backToMessage() {
+        guard let o = desk.session.staged?.origin else { return }
+        if !o.message.isEmpty { reveal(o.message, in: o.thread) }
+        else if !o.title.isEmpty { openKnowledge(.scripts); scriptsPick.chosen = o.title }
+    }
     /// Asks first when a command still runs, because it would end with its shell.
     func pickSession(_ k: TerminalInfo.ID) {
         guard k != desk.chosen, desk.session.busy else { desk.change(to: k); return }
@@ -95,7 +110,7 @@ extension AppModel {
         dialog = Dialog(title: "End what runs in \(from)?", text: "A command is still running there. Changing to \(to) ends it.", ok: "End and Change", bad: true) { self.desk.change(to: k) }
     }
     func addLocalSession() { do { pickSession(try desk.add(.local)) } catch { say(error.localizedDescription) } }
-    func askForSSHSession() { tab = .terminal; if desk.form == nil { desk.form = SSHForm() } }
+    func askForSSHSession() { drawerOpen = true; if desk.form == nil { desk.form = SSHForm() } }
     func addSSHSession() {
         guard let f = desk.form else { return }
         do { let id = try desk.add(.remote, name: f.name, host: f.host, account: f.account); desk.form = nil; pickSession(id) } catch { desk.form?.problem = error.localizedDescription }

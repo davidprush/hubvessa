@@ -164,7 +164,7 @@ final class Stage4FixTests: Scratch {
 
 @MainActor extension WindowTests {
     func testTheFilesListScrollsToItsEndAtTheSmallestSize() async throws {
-        let m = try await stage3(); m.tab = .planning; m.planningPick.page = .plans
+        let m = try await stage3(); m.openPlan(.planning); m.planningPick.page = .plans
         // Enough plans that the list is longer than the smallest window, whatever the demo holds.
         for d in 10..<24 { try "# Plan\n\n## Plan\n- [ ] a\n".write(to: folder.appending(path: "hub/plans/daily/2026-11-\(d).md"), atomically: true, encoding: .utf8) }
         await m.lookAtHub(now: true)

@@ -22,7 +22,7 @@ func tone(kind: String) -> Tone { switch kind { case "rule": .bad; case "decisio
 struct HistorySide: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("History is append-only. Entries are never edited or deleted from the app.") {
+        SideList() {
             Head("SEARCH · FULL-TEXT")
             Field("Search history…", Binding(get: { m.historyPick.query }, set: { m.historyPick.query = $0; m.searchHistory() }), mono: false)
             Head("FILTER")

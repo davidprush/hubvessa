@@ -10,14 +10,11 @@ struct RulesSide: View {
     @ObservedObject var m: AppModel
     var body: some View {
         let r = m.records?.rules
-        SideList("Rules change only when you say so. Nothing in this app can change one.") {
+        SideList() {
             Head("RULE GROUPS")
             ForEach(Array([("All rules", Tone.plain, r?.count ?? 0), ("Standing rules", .accent, r?.standing.count ?? 0), ("Approval gates", .warn, r?.gates.count ?? 0), ("Deny rules · always block", .bad, r?.deny.count ?? 0)].enumerated()), id: \.offset) { i, x in SideRow(lit: m.rulesPick.group == i) { m.rulesPick.group = i } _: { Dot(x.1); Name(x.0); Spacer(minLength: 4); Note("\(x.2)") } }
             Head("SEARCH · FULL-TEXT")
             Field("Search rules…", $m.rulesPick.query, mono: false)
-            Head("ORDER")
-            Para("1. A deny rule blocks.\n2. Otherwise an approval gate waits for you.\n3. Otherwise the action is read-only and allowed.")
-            if let s = r?.source, !s.isEmpty { Head("SOURCE"); Para(s) }
         }
     }
 }

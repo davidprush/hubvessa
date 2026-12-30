@@ -45,7 +45,7 @@ struct CodeCard: View {
             Button { copy(paste) } label: { face(ink, copied ? nil : "doc.on.doc", tight == 3 ? (copied ? "✓" : "") : copied ? "Copied ✓" : tight > 0 ? "Copy" : copyTitle, copied ? ink.color(.string) : ink.text) }
                 .buttonStyle(.plain).fixedSize().help(copyTitle).accessibilityLabel(copied ? "Copied" : copyTitle)
             if let handoff {
-                Button { handoff.model.sendToTerminal(block, from: handoff.message) } label: { face(ink, "apple.terminal", tight == 3 ? "" : "Send to Terminal", p.pt, fill: p.pri) }
+                Button { handoff.send(block) } label: { face(ink, "apple.terminal", tight == 3 ? "" : "Send to Terminal", p.pt, fill: p.pri) }
                     .buttonStyle(.plain).fixedSize().help("Put this at the prompt in Terminal. Nothing runs until you press Return there.").accessibilityLabel("Send to Terminal")
             }
         }

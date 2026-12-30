@@ -12,15 +12,46 @@ extension AppModel {
     /// Reads what the open tab needs. Records are asked for at most every 8 seconds and sent only when they changed.
     func lookAtHub(now: Bool = false) async {
         guard tab.reads, online else { return }
+        if tab == .plan && planSegment == .planning { await loadPlanning() }; if tab == .projects { await loadBoard() }
+        if tab == .fleet { await readTelemetry() }
+        if tab == .fleet && (fleetSegment == .view3D || fleetSegment == .graph) { await refreshFleetListings() }
+        if tab == .records && recordsSegment == .files { await syncFiles() }
+        await readRecords(now: now)
+    }
+
+    private func readRecords(now: Bool) async {
+        guard tab.reads, online else { return }
         let t = clock().timeIntervalSince1970
-        if tab == .planning { await loadPlanning() }; if tab == .projects { await loadBoard() }
-        if tab == .telemetry || tab == .view3D || tab == .graph { await readTelemetry() }
-        if tab == .view3D || tab == .graph { for f in ["", "projects", "roadmap"] where listings[f] == nil { var q = Request(.list); q.path = f; if let l = await ask(q)?.listing { listings[f] = l } } }
-        if tab == .files { if listings[""] == nil || now { await openFolder(folder) } }
-        guard now || records == nil || abs(t - recordsAt) >= 8, !reading else { return }
-        reading = true; defer { reading = false }
-        var q = Request(.records); q.mark = mark
-        if let a = await ask(q) { recordsAt = t; if let r = a.records { records = r }; mark = a.mark; hubProblem = nil }
+        guard now || records == nil || abs(t - recordsAt) >= 8 else { return }
+        while let inFlight = recordsTask {
+            await inFlight.value
+            guard now else { return }
+        }
+        guard tab.reads, online else { return }
+        let t2 = clock().timeIntervalSince1970
+        guard now || records == nil || abs(t2 - recordsAt) >= 8 else { return }
+        guard !reading else { return }
+        let task = Task { [weak self] in
+            guard let self else { return }
+            self.reading = true
+            defer {
+                self.reading = false
+                self.recordsTask = nil
+            }
+            var q = Request(.records); q.mark = self.mark
+            if let a = await self.ask(q) {
+                self.recordsAt = t2
+                if let r = a.records {
+                    self.records = r
+                    self.reminderList = r.reminders
+                    await self.reminderScheduler.sync(r.reminders, now: self.clock())
+                }
+                self.mark = a.mark
+                self.hubProblem = nil
+            }
+        }
+        recordsTask = task
+        await task.value
     }
     /// One request. A problem is kept for the tab to show, and an answer from an address no longer in use is dropped.
     func ask(_ q: Request) async -> Reply? {
@@ -32,7 +63,96 @@ extension AppModel {
             return nil
         }
     }
-    func forgetHub() { records = nil; mark = nil; recordsAt = 0; hubProblem = nil; listings = [:]; folder = ""; file = nil; looked = nil; hits = nil; telemetry = nil; historyFound = nil; proposals = []; targets = []; texts = [:]; stage4 = false; roster = nil; botInfo = nil; board = nil }
+
+    /// Lists one folder without treating a missing folder as a hub problem.
+    func listing(_ path: String) async -> Listing? {
+        var q = Request(.list); q.path = path
+        let r = round
+        do {
+            let a = try await hub.call(q)
+            return r == round ? a.listing : nil
+        } catch {
+            if r == round, error is Unreachable { link = .offline(error.localizedDescription) }
+            return nil
+        }
+    }
+
+    /// Re-reads the Fleet 3D and Graph folders every time those views are looked at.
+    func refreshFleetListings() async {
+        for f in ["", "projects", "roadmap"] {
+            if let l = await listing(f) { if listings[f] != l { listings[f] = l } }
+            else if f != "" { listings[f] = nil }
+        }
+    }
+
+    /// Re-lists cached folders, drops folders that are gone, and clears a preview whose file disappeared.
+    func syncFiles() async {
+        var paths = Set(listings.keys)
+        paths.insert("")
+        var walk = folder
+        while true {
+            paths.insert(walk)
+            if walk.isEmpty { break }
+            walk = (walk as NSString).deletingLastPathComponent
+        }
+        for p in paths.sorted() {
+            if let l = await listing(p) {
+                if listings[p] != l { listings[p] = l }
+            } else {
+                listings[p] = nil
+            }
+        }
+        if !folder.isEmpty, listings[folder] == nil {
+            var up = (folder as NSString).deletingLastPathComponent
+            while !up.isEmpty, listings[up] == nil {
+                listings[up] = nil
+                up = (up as NSString).deletingLastPathComponent
+            }
+            folder = up
+            file = nil
+            looked = nil
+        }
+        // Drop cached listings whose folder is no longer named by its parent.
+        for p in listings.keys where !p.isEmpty {
+            let parent = (p as NSString).deletingLastPathComponent
+            let name = (p as NSString).lastPathComponent
+            if let parentList = listings[parent], !parentList.folders.contains(where: { $0.path == p || $0.name == name }) {
+                listings[p] = nil
+            }
+        }
+        if let f = file {
+            let still = listings.values.contains { $0.files.contains { $0.path == f } } || (hits?.hits.contains { $0.file.path == f } ?? false)
+            if let fresh = await lookQuiet(f) {
+                if looked?.file != fresh.file || looked?.text != fresh.text { looked = fresh }
+            } else {
+                file = nil
+                looked = nil
+            }
+            if !still && looked == nil { file = nil }
+        }
+        if hits != nil, !fileQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+            var q = Request(.find); q.text = fileQuery.trimmingCharacters(in: .whitespaces); q.path = folder
+            let r = round
+            do {
+                let a = try await hub.call(q)
+                if r == round, let h = a.hits { hits = h }
+            } catch {
+                if r == round, error is Unreachable { link = .offline(error.localizedDescription) }
+            }
+            if let f = file, !(hits?.hits.contains { $0.file.path == f } ?? false) {
+                if await lookQuiet(f) == nil { file = nil; looked = nil }
+            }
+        }
+    }
+
+    func lookQuiet(_ path: String) async -> FileLook? {
+        var q = Request(.look); q.path = path
+        let r = round
+        guard let a = try? await hub.call(q), r == round else { return nil }
+        return a.look
+    }
+
+    func forgetHub() { media.stop(); thumbnails.removeAllObjects(); recordsTask?.cancel(); recordsTask = nil; records = nil; mark = nil; recordsAt = 0; hubProblem = nil; listings = [:]; folder = ""; file = nil; looked = nil; hits = nil; telemetry = nil; historyFound = nil; proposals = []; targets = []; texts = [:]; stage4 = false; roster = nil; botInfo = nil; board = nil; reminderList = nil; reminderProblem = nil }
 
     /// Copies a file from the hub to this Mac's download folder and checks its SHA-256. Nothing on HubMachine changes.
     func save(_ path: String) async {

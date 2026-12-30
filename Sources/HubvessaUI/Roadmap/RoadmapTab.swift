@@ -11,9 +11,9 @@ private func tone(_ s: String) -> Tone { let s = s.lowercased(); return s.contai
 struct RoadmapSide: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("Read-only. To change the roadmap, send a message. \(HubNames.bot) updates it after you agree.") {
+        SideList() {
             Head("VERSIONS")
-            ForEach(m.records?.roadmaps ?? []) { r in SideRow(lit: r.id == m.roadmap?.id) { m.roadmapPick = RoadmapPick(version: r.id, showing: m.roadmapPick.showing) } _: { Dot(.accent); Name(r.version); Spacer(minLength: 4); if r.id == m.records?.roadmaps.first?.id { Pill(.good, "current") } else { Note(When.short(r.changed).components(separatedBy: " ").prefix(2).joined(separator: " ")) } } }
+            ForEach(m.records?.roadmaps ?? []) { r in SideRow(lit: r.id == m.roadmap?.id) { m.roadmapPick = RoadmapPick(version: r.id, showing: m.roadmapPick.showing) } _: { Dot(.accent); Name(r.version); Spacer(minLength: 4); if r.id == m.records?.roadmaps.first?.id { Pill(.good, "current") } else { Note(When.short(r.changed).components(separatedBy: " ").prefix(2).joined(separator: " ")) } }.copyLink(m, DeepLink.roadmap(r.version)) }
             Head("PROJECTS")
             ForEach(m.roadmap?.projects ?? []) { x in SideRow(lit: x.id == m.roadmapPick.project) { m.roadmapPick.project = x.id == m.roadmapPick.project ? nil : x.id } _: { Name(x.name); Spacer(minLength: 4); Note(x.state) } }
         }
@@ -39,19 +39,19 @@ struct RoadmapTab: View {
                     Panel("STAGES", "as written in \(r.version)") { StageCards(m: m, r: r).frame(height: 158) }
                     projects(r)
                 case 1:
-                    Panel("STAGES", "as written in \(r.version)", fill: true) { Rows([Col("Stage", 0.8), Col("Name", 1.4), Col("Status"), Col("Summary", 3)], r.stages, chosen: m.stage?.id) { m.roadmapPick.stage = $0.id } cells: { [.text($0.label), .name($0.title), .tone($0.status, tone($0.status)), .text($0.summary)] } }
+                    Panel("STAGES", "as written in \(r.version)", fill: true) { Rows([Col("Stage", 0.8), Col("Name", 1.4), Col("Status"), Col("Summary", 3)], r.stages, chosen: m.stage?.id) { m.roadmapPick.stage = $0.id } cells: { [.text($0.label), .name($0.title), .tone($0.status, tone($0.status)), .text($0.summary)] }.links(m) { DeepLink.roadmap(r.version, stage: $0.id) } }
                     projects(r)
                 default:
-                    Panel("VERSIONS", "\(m.records?.roadmaps.count ?? 0) on \(HubNames.machine)", fill: true) { Rows([Col("Version"), Col("Title", 2), Col("Changed · \(When.zone)", 1.5), Col("Stages"), Col("Projects")], m.records?.roadmaps ?? [], chosen: r.id) { m.roadmapPick.version = $0.id } cells: { [.name($0.version), .text($0.title), .text(When.short($0.changed)), .text("\($0.stages.count)"), .text("\($0.projects.count)")] } }
+                    Panel("VERSIONS", "\(m.records?.roadmaps.count ?? 0) on \(HubNames.machine)", fill: true) { Rows([Col("Version"), Col("Title", 2), Col("Changed · \(When.zone)", 1.5), Col("Stages"), Col("Projects")], m.records?.roadmaps ?? [], chosen: r.id) { m.roadmapPick.version = $0.id } cells: { [.name($0.version), .text($0.title), .text(When.short($0.changed)), .text("\($0.stages.count)"), .text("\($0.projects.count)")] }.links(m) { DeepLink.roadmap($0.version) } }
                 }
             } right: {
                 let s = m.stage
                 Panel("SELECTED", s.map { [$0.label, $0.title].filter { !$0.isEmpty }.joined(separator: " · ") } ?? "") {
                     Pair("Status", s?.status.or("not given") ?? "—"); Pair("Depends on", s?.depends.or("nothing") ?? "—"); Pair("Changes data", s?.changes.or("not given") ?? "—"); Pair("Models needed", s?.models.or("not given") ?? "—")
                     if let t = s?.summary, !t.isEmpty { Para(t).lineLimit(3) }
-                }
+                }.copyLink(m, DeepLink.roadmap(r.version, stage: s?.id))
                 Panel("DONE CRITERION", "one line") { Para(s?.done.or("Not set yet. You give one line that says when this stage is done.") ?? "").lineLimit(3) }
-                Panel("VERSION NOTES", r.version, fill: true) { Bullets(r.notes + (r.unread.map { ["Not shown here: " + $0.joined(separator: ", ")] } ?? []), empty: "This version has no notes.") }
+                Panel("VERSION NOTES", r.version, fill: true) { Bullets(r.notes + (r.unread.map { ["Not shown here: " + $0.joined(separator: ", ")] } ?? []), empty: "This version has no notes.") }.copyLink(m, DeepLink.roadmap(r.version))
             }
         } else { Panel("ROADMAP", "read-only", fill: true) { Waiting(m: m, title: "No roadmap on \(HubNames.machine) yet", text: "\(HubNames.bot) keeps it in hub/roadmap. It appears here as soon as a version is there.") } }
     }
@@ -74,7 +74,7 @@ struct StageCards: View {
                     Spacer(minLength: 0)
                 }.padding(.horizontal, 9).padding(.top, 9).padding(.bottom, 6).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .background(on ? p.ac.opacity(0.1) : p.tx.opacity(0.025)).overlay(alignment: .top) { top.frame(height: 2.5) }.clipShape(RoundedRectangle(cornerRadius: p.native ? 8 : 4)).overlay(RoundedRectangle(cornerRadius: p.native ? 8 : 4).strokeBorder(on ? p.ac.opacity(0.7) : p.bd, lineWidth: on ? 1 : p.hair)).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton).copyLink(m, DeepLink.roadmap(r.version, stage: s.id))
         } }
     }
     func head(_ label: String, _ status: String) -> some View { HStack(spacing: 4) { Text(label.uppercased()).font(p.label(10.5, .semibold)).foregroundStyle(p.mu).fixedSize(); Spacer(minLength: 2); if !status.isEmpty { Pill(tone(status), String(status.prefix(12))) } } }

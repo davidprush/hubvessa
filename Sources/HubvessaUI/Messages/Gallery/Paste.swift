@@ -48,7 +48,7 @@ struct PasteCatcher: NSViewRepresentable {
             if window != nil { watch = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in self?.handle(e) == true ? nil : e } }
         }
         func handle(_ e: NSEvent) -> Bool {
-            guard let window, e.window === window, e.modifierFlags.intersection([.command, .shift, .option, .control]) == .command, e.charactersIgnoringModifiers?.lowercased() == "v" else { return false }
+            guard let window, e.window === window, !(window.firstResponder is TerminalView), e.modifierFlags.intersection([.command, .shift, .option, .control]) == .command, e.charactersIgnoringModifiers?.lowercased() == "v" else { return false }
             return paste()
         }
     }

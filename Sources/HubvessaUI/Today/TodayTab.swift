@@ -20,7 +20,7 @@ extension AppModel {
 struct TodaySide: View {
     @ObservedObject var m: AppModel
     var body: some View {
-        SideList("The checklist is kept on \(HubNames.machine), so it is the same on every desk Mac. It is read-only here.") {
+        SideList() {
             Head("DAYS")
             ForEach(m.week, id: \.self) { d in
                 let x = m.days.first { $0.date == d }
@@ -28,7 +28,7 @@ struct TodaySide: View {
             }
             Head("LISTS")
             let w = m.days.filter { m.week.contains($0.date) }
-            ForEach(Array([("Whole day", m.day?.items.count ?? 0), ("Still open", (m.day?.items.count ?? 0) - (m.day?.done ?? 0)), ("This week", w.reduce(0) { $0 + $1.items.count }), ("Waiting on me", m.day?.decisions.count ?? 0), ("Waiting on \(HubNames.bot)", m.day?.waiting.count ?? 0)].enumerated()), id: \.offset) { i, x in
+            ForEach(Array([("Whole day", m.day?.items.count ?? 0), ("Still open", (m.day?.items.count ?? 0) - (m.day?.done ?? 0)), ("This week", w.reduce(0) { $0 + $1.items.count }), ("Waiting on me", m.day?.decisions.count ?? 0), ("Waiting on \(HubNames.bot)", m.day?.waiting.count ?? 0), ("Reminders", m.reminders.count)].enumerated()), id: \.offset) { i, x in
                 SideRow(lit: m.todayPick.list == i) { m.todayPick.list = i } _: { Name(x.0); Spacer(minLength: 4); Note("\(x.1)") }
             }
         }
@@ -48,7 +48,8 @@ struct TodayTab: View {
     @Environment(\.pal) private var p
     @ObservedObject var m: AppModel
     var body: some View {
-        if m.records == nil || m.days.isEmpty { Panel("TODAY", "read-only", fill: true) { Waiting(m: m, title: "No daily plan on \(HubNames.machine) yet", text: "\(HubNames.bot) keeps one file a day in hub/plans/daily. It appears here as soon as one is there.") } }
+        if m.todayPick.list == 5 { RemindersPanel(m: m) }
+        else if m.records == nil || m.days.isEmpty { Panel("TODAY", "read-only", fill: true) { Waiting(m: m, title: "No daily plan on \(HubNames.machine) yet", text: "\(HubNames.bot) keeps one file a day in hub/plans/daily. It appears here as soon as one is there.") } }
         else if m.todayPick.week { WeekCard(m: m, tall: true) }
         else {
             Halves("today", 0.46) {

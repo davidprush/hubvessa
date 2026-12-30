@@ -10,7 +10,7 @@ struct GraphSide: View {
     @ObservedObject var m: AppModel
     var body: some View {
         let g = m.graph
-        SideList("Graph mode of the 3D view, read-only. Drawn natively.") {
+        SideList() {
             Head("NODE KINDS")
             ForEach(GraphKind.allCases, id: \.self) { k in
                 let on = m.graphPick.kinds.contains(k)
@@ -23,8 +23,8 @@ struct GraphSide: View {
                 HStack(spacing: 8) { Rectangle().fill(linkColor(k, p)).frame(width: 18, height: 2); Note(k.rawValue, size: 12) }.frame(height: 20)
             }
             Head("MODE")
-            SideRow(lit: true) { m.tab = .graph } _: { Dot(.accent); Name("Graph") }
-            SideRow(lit: false) { m.tab = .view3D } _: { Dot(.muted); Name("3D") }
+            SideRow(lit: true) { m.openFleet(.graph) } _: { Dot(.accent); Name("Graph") }
+            SideRow(lit: false) { m.openFleet(.view3D) } _: { Dot(.muted); Name("3D") }
         }
     }
 }
@@ -36,7 +36,6 @@ struct GraphStrip: View {
     @ObservedObject var m: AppModel
     var body: some View {
         Pill(.plum, "STAGE 3 · APPROVED ORDER"); Pill(.plain, "READ-ONLY")
-        Segments(["3D", "Graph"], 1) { if $0 == 0 { m.tab = .view3D } }
         // The selected pill lives in the strip, so it never covers a node label in the canvas.
         if let s = m.graphNode { Pill(.accent, "SELECTED · \(s.name.uppercased())").lineLimit(1) }
         Spacer()
@@ -179,14 +178,14 @@ struct GraphDetails: View {
         let files = n.map { m.linkedFiles($0) } ?? []
         Panel("LINKED FILES", files.count > 2 ? "2 shown of \(files.count)" : "\(files.count)") {
             if files.isEmpty { Para("No file on \(HubNames.machine) is named after this node.", .muted) }
-            ForEach(files.prefix(2), id: \.path) { f in Button { m.folder = (f.path as NSString).deletingLastPathComponent; m.tab = .files; Task { await m.openFolder(m.folder); await m.pickFile(f.path) } } label: {
+            ForEach(files.prefix(2), id: \.path) { f in Button { m.folder = (f.path as NSString).deletingLastPathComponent; m.openRecords(.files); Task { await m.openFolder(m.folder); await m.pickFile(f.path) } } label: {
                 HStack(spacing: 6) { Note((f.name as NSString).pathExtension.uppercased(), .accent, size: 10).frame(width: 26, alignment: .leading); Name(f.name) }.contentShape(Rectangle())
             }.buttonStyle(.plain) }
         }
         let hist = n.map { m.linkedHistory($0.name, project: project) } ?? []
         Panel("LINKED HISTORY", "\(hist.count)", fill: true) {
             if hist.isEmpty { Para("No history entry names this node.", .muted) }
-            ForEach(hist.prefix(2)) { e in Button { m.historyPick = HistoryPick(); m.historyPick.entry = e.id; m.tab = .history } label: {
+            ForEach(hist.prefix(2)) { e in Button { m.historyPick = HistoryPick(); m.historyPick.entry = e.id; m.openRecords(.history) } label: {
                 HStack(spacing: 6) { Pill(e.kind == "rule" ? .bad : e.kind == "decision" ? .warn : .accent, e.kind); Note("\(When.short(e.when).components(separatedBy: " ").prefix(2).joined(separator: " ")) · \(e.event)", .text, size: 11.5) }.contentShape(Rectangle())
             }.buttonStyle(.plain) }
             Spacer(minLength: 0)

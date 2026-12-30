@@ -2,9 +2,9 @@
 import Foundation
 
 public struct Records: Codable, Equatable, Sendable {
-    public var roadmaps: [Roadmap] = [], days: [Day] = [], history: [Entry] = [], entries = 0, logs: [String] = [], rules: Rules?, skills: [Skill] = [], proposals: [Proposal] = []
+    public var roadmaps: [Roadmap] = [], days: [Day] = [], history: [Entry] = [], entries = 0, logs: [String] = [], rules: Rules?, skills: [Skill] = [], proposals: [Proposal] = [], scripts: [HubScript] = [], reminders: [Reminder] = []
     static func read(_ h: HubFolder, _ s: MessageStore) throws -> Records {
-        var r = Records(); r.roadmaps = Roadmap.read(h); r.days = Day.read(h); r.rules = Rules.read(h); r.skills = Skill.read(h); r.proposals = Proposal.read(h); r.logs = Entry.logs(h)
+        var r = Records(); r.roadmaps = Roadmap.read(h); r.days = Day.read(h); r.rules = Rules.read(h); r.skills = Skill.read(h); r.proposals = Proposal.read(h); r.scripts = HubScript.read(h); r.reminders = ReminderStore(h.root).list(); r.logs = Entry.logs(h)
         let all = try Entry.read(h, s); r.entries = all.count; r.history = Array(all.prefix(Entry.most))
         return r
     }

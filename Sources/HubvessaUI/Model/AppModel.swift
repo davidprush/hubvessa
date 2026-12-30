@@ -2,21 +2,64 @@
 import SwiftUI
 import HubvessaCore
 
-enum Tab: String, CaseIterable, Sendable { case messages, terminal, roadmap, planning, today, history, files, telemetry, view3D = "3D view", graph, rules, skills, projects, settings
-    var works: Bool { self == .messages || self == .terminal || self == .settings || reads }
-    /// The read-only tabs. They look at HubMachine and change nothing there.
-    var reads: Bool { [.roadmap, .planning, .today, .history, .files, .telemetry, .rules, .skills, .view3D, .graph, .projects].contains(self) }
-    var title: String { self == .view3D ? rawValue : rawValue.capitalized }
+enum Tab: String, CaseIterable, Sendable {
+    case messages, plan, projects, records, fleet, knowledge, settings
+    var works: Bool { true }
+    /// The read-only / hub-backed tabs. They look at HubMachine and change nothing there unless approved.
+    var reads: Bool { [.plan, .projects, .records, .fleet, .knowledge].contains(self) }
+    var title: String { rawValue.capitalized }
+}
+enum PlanSegment: Int, CaseIterable, Sendable {
+    case today, roadmap, planning
+    var title: String { switch self { case .today: "Today"; case .roadmap: "Roadmap"; case .planning: "Planning" } }
+}
+enum RecordsSegment: Int, CaseIterable, Sendable {
+    case history, files
+    var title: String { switch self { case .history: "History"; case .files: "Files" } }
+}
+enum FleetSegment: Int, CaseIterable, Sendable {
+    case telemetry, view3D, graph
+    var title: String { switch self { case .telemetry: "Telemetry"; case .view3D: "3D view"; case .graph: "Graph" } }
+}
+enum KnowledgeSegment: Int, CaseIterable, Sendable {
+    case rules, skills, scripts
+    var title: String { switch self { case .rules: "Rules"; case .skills: "Skills"; case .scripts: "Scripts" } }
 }
 enum Showing: Int, Sendable { case all, files, decisions }
 enum LinkState: Equatable, Sendable { case looking, online, offline(String) }
 struct Dialog { var title: String, text: String, ok: String, bad = false, single = false, action: (() -> Void)? }
 
 @MainActor public final class AppModel: ObservableObject {
-    @Published var tab = Tab.messages { didSet { if tab != oldValue, tab.reads { hubProblem = nil; Task { await lookAtHub() } }; if tab != oldValue, tab == .messages { autoMarkRead() } } }
+    @Published var tab = Tab.messages {
+        didSet {
+            if tab != oldValue {
+                media.stop()
+                openInfo = nil
+                if tab.reads { hubProblem = nil; Task { await lookAtHub() } }
+                if tab == .messages { autoMarkRead() }
+            }
+        }
+    }
+    @Published var planSegment = PlanSegment.today { didSet { if planSegment != oldValue { openInfo = nil; if tab == .plan { Task { await lookAtHub() } } } } }
+    @Published var recordsSegment = RecordsSegment.history { didSet { if recordsSegment != oldValue { media.stop(); openInfo = nil; if tab == .records { Task { await lookAtHub() } } } } }
+    @Published var fleetSegment = FleetSegment.telemetry { didSet { if fleetSegment != oldValue { openInfo = nil; if tab == .fleet { Task { await lookAtHub() } } } } }
+    @Published var knowledgeSegment = KnowledgeSegment.rules { didSet { if knowledgeSegment != oldValue { openInfo = nil } } }
+    /// Bottom Terminal Drawer state, available beneath all 7 tabs.
+    @Published var drawerOpen = false
+    @Published var drawerHeight: CGFloat = 280
+    /// Compact collapsible Attachments strip under the Messages composer.
+    @Published var attachmentsOpen = true
+    /// Which native macOS ⓘ info popover is currently open (nil when none).
+    @Published var openInfo: String?
+
     @Published var prefs: Preferences
     @Published var dark = true               // the Mac's own appearance, for the System theme
-    @Published var link = LinkState.looking
+    @Published var link = LinkState.looking {
+        didSet {
+            if link == .online, oldValue != .online, pendingLink != nil { retryDeepLink() }
+            if case .offline = link, pendingLink != nil { linkNotice = "\(HubNames.machine) can't be reached. This link opens when the connection returns." }
+        }
+    }
     @Published var snap = Snapshot()
     @Published var thread = HubNames.key
     @Published var showing = Showing.all
@@ -58,7 +101,7 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     @Published var historyFound: [Entry]?
     @Published var listings: [String: Listing] = [:]
     @Published var folder = ""
-    @Published var file: String?
+    @Published var file: String? { didSet { if file != oldValue { media.stop() } } }
     @Published var looked: FileLook?
     @Published var fileQuery = ""
     @Published var hits: FileHits?
@@ -69,6 +112,20 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     @Published var telemetryPick = TelemetryPick()
     @Published var rulesPick = RulesPick()
     @Published var skillsPick = SkillsPick()
+    @Published var scriptsPick = ScriptsPick()
+    @Published var thumbnailGrid = false
+    @Published var linkNotice: String?
+    var pendingLink: DeepLink?
+    var linkedRecords: Records?
+    var linkGeneration = 0
+    var lastSystemLink: (url: String, at: Date, source: String)?
+    let media = MediaPlayback()
+    let thumbnails: NSCache<NSString, Picture> = { let c = NSCache<NSString, Picture>(); c.totalCostLimit = 16 * 1024 * 1024; return c }()
+    private(set) lazy var previewCache = PreviewCache(files.folder.appending(path: "preview-cache"))
+    @Published var reminderForm = ReminderForm()
+    @Published var reminderList: [Reminder]?
+    @Published var reminderProblem: String?
+    var reminderScheduler = ReminderScheduler()
     @Published var viewPick = ViewPick()
     @Published var graphPick = GraphPick()
     // Stage 4 planning: proposals, and what is chosen in Planning.
@@ -95,14 +152,14 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     @Published var answering: Set<String> = []
     @Published var hintAt = 0
     @Published var hintsClosed: String?
-    var mark: String?, recordsAt = 0.0, reading = false, historyTask: Task<Void, Never>?, fileTask: Task<Void, Never>?
+    var mark: String?, recordsAt = 0.0, reading = false, recordsTask: Task<Void, Never>?, historyTask: Task<Void, Never>?, fileTask: Task<Void, Never>?
     /// Pictures use a made-up day and reading.
     var clock: () -> Date = { Date() }, demoReading: Reading?
     private(set) lazy var shelf = ImageShelf(files.pictures) { [unowned self] in hub }
     let files: LocalFiles, mac: String, announce: @MainActor (Message, String) -> Void
     let connect: @Sendable (Address) -> any Hub
     var hub: any Hub
-    /// The Terminal tab's shells. Nothing starts before that tab is opened.
+    /// The Terminal Drawer's shells. Nothing starts before the drawer is opened.
     private(set) lazy var desk = TerminalDesk(files: files) { [unowned self] in try terminalLaunch($0) }
     /// 1.0.1: whether the person can see the window, and the mark-read requests on their way or refused, by conversation and message.
     var watching = false, marking: Set<String> = [], markedFailed: Set<String> = []
@@ -116,7 +173,9 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     public init(files: LocalFiles, mac: String = ThisMac.name, connect: @escaping @Sendable (Address) -> any Hub = { HubLink($0) }, announce: @escaping @MainActor (Message, String) -> Void = { _, _ in }) {
         self.files = files; self.mac = mac; self.connect = connect; self.announce = announce
         let p = files.load("settings.json", Preferences())
-        prefs = p; drafts = files.load("drafts.json", Drafts()); outbox = Self.keptOutbox(files); libraryLast = files.load("library.json", nil); saved = files.load("downloads.json", []); hub = connect(p.address)
+        prefs = p
+        drawerHeight = CGFloat(max(160, min(520, p.drawerHeight)))
+        drafts = files.load("drafts.json", Drafts()); outbox = Self.keptOutbox(files); libraryLast = files.load("library.json", nil); saved = files.load("downloads.json", []); hub = connect(p.address)
     }
     var palette: Palette { .of(prefs.look, macIsDark: dark) }
     var themeName: String { prefs.look == .system ? "System · macOS \(dark ? "dark" : "light")" : palette.name }
@@ -128,6 +187,23 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     func setLook(_ l: Preferences.Look) { prefs.look = l; savePrefs() }
     func say(_ t: String) { said = t; Task { try? await Task.sleep(for: .seconds(6)); if said == t { said = nil } } }
 
+    func openPlan(_ seg: PlanSegment) { planSegment = seg; tab = .plan }
+    func openRecords(_ seg: RecordsSegment) { recordsSegment = seg; tab = .records }
+    func openFleet(_ seg: FleetSegment) { fleetSegment = seg; tab = .fleet }
+    func openKnowledge(_ seg: KnowledgeSegment) { knowledgeSegment = seg; tab = .knowledge }
+    func toggleDrawer() {
+        drawerOpen.toggle()
+        if drawerOpen { desk.focus() } else if openInfo == "terminal" { openInfo = nil }
+    }
+    func setDrawerHeight(_ h: CGFloat, max ceiling: CGFloat) {
+        let top = max(200, ceiling)
+        drawerHeight = min(top, max(160, h))
+    }
+    func commitDrawerHeight() {
+        prefs.drawerHeight = Double(drawerHeight.rounded())
+        savePrefs()
+    }
+
     /// Looks for new messages every few seconds while the window's app runs, and less often while HubMachine is away.
     public func start() {
         guard loop == nil else { return }
@@ -137,5 +213,5 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
             while !Task.isCancelled { await self?.refresh(); await self?.lookAtHub(); try? await Task.sleep(for: .seconds(self?.online == true ? 4 : 15)) }
         }
     }
-    public func finish() { loop?.cancel(); desk.close(); saveDrafts(); (hub as? HubLink)?.close() }
+    public func finish() { media.stop(); recordsTask?.cancel(); recordsTask = nil; loop?.cancel(); desk.close(); saveDrafts(); (hub as? HubLink)?.close() }
 }

@@ -57,9 +57,9 @@ import SwiftUI
 
     func testTheSwitcherFiltersAndActs() async throws {
         let m = try model(demo: true); await m.refresh(); m.toggleSwitcher(); XCTAssertNotNil(m.switcher); func ids(_ q: String) -> [String] { Switcher.match(Switcher.items(m), q).map(\.id) }
-        XCTAssertEqual(ids("road").first, "tab.roadmap"); XCTAssertEqual(ids("export").first, "export"); XCTAssertTrue(ids("").contains("thread.decisions")); XCTAssertEqual(ids("zzz qq"), ["find"], "words that name nothing can still be searched for"); XCTAssertEqual(Set(ids("")).count, ids("").count); for t in HubvessaUI.Tab.allCases { XCTAssertTrue(ids("").contains("tab.\(t.rawValue)")) }
+        XCTAssertEqual(ids("road").first, "sub.roadmap"); XCTAssertEqual(ids("export").first, "export"); XCTAssertTrue(ids("").contains("thread.decisions")); XCTAssertEqual(ids("zzz qq"), ["find"], "words that name nothing can still be searched for"); XCTAssertEqual(Set(ids("")).count, ids("").count); for t in HubvessaUI.Tab.allCases { XCTAssertTrue(ids("").contains("tab.\(t.rawValue)")) }
         m.switcher = SwitcherState(query: "decisions"); let n = m.switchItems.count; XCTAssertTrue(m.switcherKey(126)); XCTAssertEqual(m.switcher?.at, n - 1); XCTAssertTrue(m.switcherKey(125)); XCTAssertEqual(m.switcher?.at, 0); XCTAssertFalse(m.switcherKey(0), "letters go to the field"); XCTAssertTrue(m.switcherKey(36)); XCTAssertNil(m.switcher); XCTAssertEqual(m.thread, "decisions")
-        m.switcher = SwitcherState(query: "road"); _ = m.switcherKey(36); XCTAssertEqual(m.tab, .roadmap); m.toggleSwitcher(); XCTAssertTrue(m.switcherKey(53)); XCTAssertNil(m.switcher); XCTAssertFalse(m.switcherKey(53))
+        m.switcher = SwitcherState(query: "road"); _ = m.switcherKey(36); XCTAssertEqual(m.tab, .plan); XCTAssertEqual(m.planSegment, .roadmap); m.toggleSwitcher(); XCTAssertTrue(m.switcherKey(53)); XCTAssertNil(m.switcher); XCTAssertFalse(m.switcherKey(53))
         m.askToSearch(); XCTAssertEqual(m.tab, .messages); XCTAssertTrue(m.searchWanted)
     }
     func testUpAnswersOnlyFromAnEmptyComposer() async throws {

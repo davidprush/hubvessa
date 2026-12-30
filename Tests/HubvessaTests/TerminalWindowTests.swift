@@ -28,7 +28,7 @@ extension WindowTests {
         } }
     }
     func testTheOtherTerminalStatesInEveryTheme() async throws {
-        let m = try await terminal(); m.prefs.localHost = ""; m.tab = .terminal; let s = m.desk.sessions[.remote]!; m.desk.change(to: .remote)
+        let m = try await terminal(); m.prefs.localHost = ""; m.showTerminal(); let s = m.desk.sessions[.remote]!; m.desk.change(to: .remote)
         s.launch = { [unowned m] in try m.terminalLaunch($0) }; m.desk.live = true; try await drawn(m, "terminal-not-set-up"); guard case .blocked = s.state else { return XCTFail("\(s.state)") }; m.desk.live = false; m.prefs.localHost = "demo.local"
         let x = m.snap.messages[0], b = StagedBlock(paste: TerminalPaste("echo a\u{7}\necho b")!, origin: TerminalOrigin(message: x.id, thread: HubNames.key, title: HubNames.bot, name: HubNames.bot, sent: x.sent), language: "Zsh")
         s.show(.ended(255), b); s.take(Array("ssh: connect to host demo.local port 22: Connection refused\r\n\u{1b}[?25l".utf8)); try await drawn(m, "terminal-ended")
@@ -45,8 +45,8 @@ extension WindowTests {
     func testEveryCodeCardHasTheButtonAndItWorks() async throws {
         let m = try await terminal(); m.desk.live = true; defer { m.desk.close() }; let (win, v) = try await opened(m, Self.sizes[0].1); defer { win.orderOut(nil); win.contentView = nil }; listen(true); defer { listen(false) }; try await settle(v, 12)
         let said = spoken(v).map(\.0); XCTAssertEqual(said.filter { $0 == "Send to Terminal" }.count, 1); XCTAssertTrue(said.contains("Copy paste block")); try press("Send to Terminal", in: v)
-        let s = m.desk.session; try await until("at the prompt", v) { m.tab == .terminal && s.staged?.placed == true && s.screen.plain().contains("open Planner.dmg") }; try await until("the keyboard", v) { win.firstResponder is TerminalView && m.desk.focused }
-        let now = spoken(v).map(\.0); for n in ["Clear Prompt", "Back to message", "Interrupt", "Clear", "Reset Shell", "Local zsh", "\(HubNames.machine) SSH"] { XCTAssertTrue(now.contains(n), n) }
+        let s = m.desk.session; try await until("at the prompt", v) { m.tab == .messages && m.drawerOpen && s.staged?.placed == true && s.screen.plain().contains("open Planner.dmg") }; try await until("the keyboard", v) { win.firstResponder is TerminalView && m.desk.focused }
+        let now = spoken(v).map(\.0); for n in ["Clear Prompt", "Back to message", "Interrupt", "Clear", "Reset", "Local zsh", "\(HubNames.machine) SSH"] { XCTAssertTrue(now.contains { $0.contains(n) }, n) }
         try press("Back to message", in: v); try await until("back at it", v) { m.tab == .messages && m.focus == s.staged?.origin.message }; m.showTerminal(); try await settle(v, 12); XCTAssertNotNil(s.staged); XCTAssertTrue(s.screen.plain().contains("open Planner.dmg")); try press("Clear Prompt", in: v); try await until("empty", v) { s.staged == nil && s.state == .prompt }
     }
     func testKeysInTheTerminal() async throws {
@@ -61,6 +61,6 @@ extension WindowTests {
         m.dialog = Dialog(title: "Sure?", text: "", ok: "OK", action: nil); try await until("the dialog has it", v) { !(win.firstResponder is TerminalView) }; pressed(win, 0, "q"); pressed(win, 36, "\r"); try await settle(v); XCTAssertEqual(s.state, .prompt); XCTAssertTrue(s.screen.plain().hasSuffix("sleep 60")); m.dialog = nil
         let t = try XCTUnwrap(views(v).first); try await until("and again", v) { win.firstResponder === t }; t.selectAll(nil); XCTAssertTrue(try XCTUnwrap(t.picked).contains("sleep 60")); t.insertText("é", replacementRange: NSRange(location: NSNotFound, length: 0)); try await until("an accent", v) { s.screen.plain().hasSuffix("sleep 60é") }
         t.setMarkedText("´", selectedRange: NSRange(), replacementRange: NSRange()); XCTAssertTrue(t.hasMarkedText()); t.insertText("á", replacementRange: NSRange()); XCTAssertFalse(t.hasMarkedText())
-        m.tab = .messages; try await until("let go", v) { !m.desk.focused }; XCTAssertTrue(s.pty != nil, "the shell goes on while another tab is open"); m.showTerminal(); try await until("the same shell", v) { s.screen.plain().contains("sleep 60é") && win.firstResponder is TerminalView }
+        m.toggleDrawer(); try await until("let go", v) { !m.desk.focused }; XCTAssertTrue(s.pty != nil, "the shell goes on while drawer is collapsed"); m.showTerminal(); try await until("the same shell", v) { s.screen.plain().contains("sleep 60é") && win.firstResponder is TerminalView }
     }
 }

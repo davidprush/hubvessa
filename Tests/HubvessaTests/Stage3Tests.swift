@@ -60,12 +60,12 @@ final class SceneTests: Scratch {
 
 extension WindowTests {
     func stage3() async throws -> AppModel {
-        let m = try await loaded(); m.tab = .view3D; await m.lookAtHub(now: true); m.tab = .graph; await m.lookAtHub(now: true); return m
+        let m = try await loaded(); m.openFleet(.view3D); await m.lookAtHub(now: true); m.openFleet(.graph); await m.lookAtHub(now: true); return m
     }
     func testStage3InEveryThemeAtEverySize() async throws {
         let m = try await stage3()
-        for (look, theme) in [(Preferences.Look.dark, "dark"), (.light, "light"), (.huddy, "huddy"), (.slate, "slate")] { for (n, s) in Self.sizes { for t in [HubvessaUI.Tab.view3D, .graph] {
-            m.setLook(look); m.tab = t; let name = "\(theme)-\(t == .view3D ? "3d-view" : "graph")\(n == "standard" ? "" : "-" + n)"; check(try await picture(m, name, s), name, m.palette)
+        for (look, theme) in [(Preferences.Look.dark, "dark"), (.light, "light"), (.huddy, "huddy"), (.slate, "slate")] { for (n, s) in Self.sizes { for seg in [FleetSegment.view3D, .graph] {
+            m.setLook(look); m.openFleet(seg); let name = "\(theme)-\(seg == .view3D ? "3d-view" : "graph")\(n == "standard" ? "" : "-" + n)"; check(try await picture(m, name, s), name, m.palette)
         } } }
     }
     func testStage3FollowsMacOS() async throws {
@@ -73,38 +73,38 @@ extension WindowTests {
         let was = NSApp.appearance, watch = Appearance(m); defer { NSApp.appearance = was; withExtendedLifetime(watch) {} }
         for (name, look, theme) in [("dark", NSAppearance.Name.darkAqua, Palette.dark), ("light", .aqua, .light)] {
             NSApp.appearance = NSAppearance(named: look); for _ in 0..<40 where m.palette != theme { try await Task.sleep(for: .milliseconds(25)) }
-            for t in [HubvessaUI.Tab.view3D, .graph] { m.tab = t; let n = "system-macos-\(name)-\(t == .view3D ? "3d-view" : "graph")"; check(try await picture(m, n, Self.sizes[0].1), n, theme) }
+            for seg in [FleetSegment.view3D, .graph] { m.openFleet(seg); let n = "system-macos-\(name)-\(seg == .view3D ? "3d-view" : "graph")"; check(try await picture(m, n, Self.sizes[0].1), n, theme) }
         }
     }
     func testStage3OtherViewsDraw() async throws {
         let m = try await stage3(), size = Self.sizes[2].1
         for look in [Preferences.Look.dark, .slate] {
-            m.setLook(look); m.tab = .view3D
+            m.setLook(look); m.openFleet(.view3D)
             m.viewPick.list = true; _ = try await picture(m, "view-3d-test-list-\(look.rawValue)", size); m.viewPick.list = false
             m.viewPick.layers = [.fleet]; m.viewPick.filter = .fleet; _ = try await picture(m, "view-3d-fleet-only-\(look.rawValue)", size)
             m.viewPick = ViewPick(); m.viewPick.selected = "project:Rain Log"; _ = try await picture(m, "view-3d-project-\(look.rawValue)", size)
             m.viewPick = ViewPick(); m.viewPick.camera.turn(220, 40); m.viewPick.camera.magnify(1.3); _ = try await picture(m, "view-3d-turned-\(look.rawValue)", size)
             m.viewPick = ViewPick()
-            m.tab = .graph; m.graphPick.kinds = [.machine, .project]; _ = try await picture(m, "view-graph-machines-projects-\(look.rawValue)", size)
+            m.openFleet(.graph); m.graphPick.kinds = [.machine, .project]; _ = try await picture(m, "view-graph-machines-projects-\(look.rawValue)", size)
             m.graphPick = GraphPick(); m.graphPick.selected = "project:Planner"; _ = try await picture(m, "view-graph-project-\(look.rawValue)", size); m.graphPick = GraphPick()
         }
-        m.tab = .planning; _ = try await picture(m, "state-later-planning-stage3", size)
+        m.openPlan(.planning); _ = try await picture(m, "state-later-planning-stage3", size)
     }
     /// Rotating, choosing, filtering and opening linked tabs changes nothing on HubMachine and sends no message.
     func testUsingStage3ChangesNothingOnHubMachine() async throws {
         let m = try await stage3(), root = folder.appending(path: "hub"), before = try fingerprint(root), sources = try Data(contentsOf: folder.appending(path: "sources.json")), rev = try hub.rev
-        m.tab = .view3D
+        m.openFleet(.view3D)
         m.viewPick.camera.turn(80, 20); m.viewPick.camera.pan(12, 8); m.viewPick.camera.magnify(1.2); m.viewPick.spin = true
         for l in Layer.allCases { m.viewPick.layers.remove(l); m.viewPick.layers.insert(l) }
         for f in SceneFilter.allCases { m.viewPick.filter = f }
         m.viewPick.list = true; m.viewPick.list = false; m.viewPick = ViewPick()
         for n in m.scene.nodes { m.viewPick.selected = n.id; _ = m.step(for: n) }
         m.viewPick.selected = "project:Planner"
-        m.openLinked(.roadmap, project: "Planner", name: "Planner"); XCTAssertEqual(m.tab, .roadmap); XCTAssertEqual(m.roadmapPick.project, "Planner")
-        m.openLinked(.history, project: "Planner", name: "Planner"); XCTAssertEqual(m.tab, .history); XCTAssertEqual(m.historyPick.project, "Planner")
-        m.openLinked(.telemetry, project: nil, name: HubNames.machine); XCTAssertEqual(m.tab, .telemetry)
+        m.openLinked(.roadmap, project: "Planner", name: "Planner"); XCTAssertEqual(m.tab, .plan); XCTAssertEqual(m.planSegment, .roadmap); XCTAssertEqual(m.roadmapPick.project, "Planner")
+        m.openLinked(.history, project: "Planner", name: "Planner"); XCTAssertEqual(m.tab, .records); XCTAssertEqual(m.recordsSegment, .history); XCTAssertEqual(m.historyPick.project, "Planner")
+        m.openLinked(.telemetry, project: nil, name: HubNames.machine); XCTAssertEqual(m.tab, .fleet); XCTAssertEqual(m.fleetSegment, .telemetry)
         m.openLinked(.messages, project: nil, name: HubNames.machine); XCTAssertEqual(m.tab, .messages); XCTAssertEqual(m.typed, "")
-        m.tab = .graph
+        m.openFleet(.graph)
         for n in m.graph.nodes { m.graphPick.selected = n.id; _ = m.linkedFiles(n); _ = m.linkedMessages(n.name); _ = m.linkedHistory(n.name, project: nil) }
         for k in GraphKind.allCases { m.graphPick.kinds.remove(k); m.graphPick.kinds.insert(k) }
         m.graphPick.query = "rain"; m.findGraphNode(); XCTAssertEqual(m.graphNode?.name, "Rain Log")

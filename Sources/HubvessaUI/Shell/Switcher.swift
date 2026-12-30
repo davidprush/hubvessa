@@ -1,4 +1,4 @@
-// ⌘K: goes to a tab, a conversation or a pinned message, or does one thing, by typing part of its name.
+// ⌘K: goes to a tab, a sub-view, a conversation or a pinned message, or does one thing, by typing part of its name.
 import SwiftUI
 import HubvessaCore
 
@@ -12,6 +12,7 @@ struct SwitcherState: Equatable { var query = "", at = 0 }
     static func items(_ m: AppModel) -> [SwitchItem] {
         let threads = m.snap.threads.map { c in SwitchItem("thread.\(c.id)", c.title, c.unread > 0 ? "conversation · \(c.unread) new" : "conversation", "bubble.left.and.bubble.right") { $0.tab = .messages; $0.open(c.id) } }
         let actions = [
+            SwitchItem("terminal", "Terminal Drawer", "drawer", "terminal", keys: "⌘J") { $0.toggleDrawer() },
             SwitchItem("search", "Search Messages", "action", "magnifyingglass", keys: "⌘F") { $0.askToSearch() },
             SwitchItem("export", "Export Library", "action", "square.and.arrow.down", keys: "⇧⌘E") { $0.askToExport() },
             SwitchItem("verify", "Verify Existing Export", "action", "checkmark.shield") { m in m.tab = .settings; m.section = AppModel.librarySection; Task { await m.verifyLibrary() } },
@@ -20,14 +21,38 @@ struct SwitcherState: Equatable { var query = "", at = 0 }
             SwitchItem("read", "Mark Read", "action", "envelope.open", keys: "⇧⌘U") { $0.markRead() },
             SwitchItem("pin", "Next Pinned Message", "action", "pin", keys: "⇧⌘P") { $0.nextPinned() },
         ]
-        let tabs = Tab.allCases.map { t in SwitchItem("tab.\(t.rawValue)", t.title, "tab", t == .settings ? "gearshape" : "rectangle.topthird.inset.filled", keys: t == .settings ? "⌘," : t == .messages ? "⌘1" : t == .terminal ? "⌘2" : "") { $0.tab = t } }
+        let tabs = Tab.allCases.map { t in
+            let key: String = switch t {
+            case .messages: "⌘1"
+            case .plan: "⌘3"
+            case .projects: "⌘4"
+            case .records: "⌘5"
+            case .fleet: "⌘6"
+            case .knowledge: "⌘7"
+            case .settings: "⌘,"
+            }
+            return SwitchItem("tab.\(t.rawValue)", t.title, "tab", t == .settings ? "gearshape" : "rectangle.topthird.inset.filled", keys: key) { $0.tab = t }
+        }
+        let subviews = [
+            SwitchItem("sub.today", "Today", "Plan", "checklist") { $0.openPlan(.today) },
+            SwitchItem("sub.roadmap", "Roadmap", "Plan", "map") { $0.openPlan(.roadmap) },
+            SwitchItem("sub.planning", "Planning", "Plan", "doc.badge.gearshape") { $0.openPlan(.planning) },
+            SwitchItem("sub.history", "History", "Records", "clock.arrow.circlepath") { $0.openRecords(.history) },
+            SwitchItem("sub.files", "Files", "Records", "folder") { $0.openRecords(.files) },
+            SwitchItem("sub.telemetry", "Telemetry", "Fleet", "waveform.path.ecg") { $0.openFleet(.telemetry) },
+            SwitchItem("sub.view3D", "3D view", "Fleet", "cube") { $0.openFleet(.view3D) },
+            SwitchItem("sub.graph", "Graph", "Fleet", "point.3.connected.trianglepath.dotted") { $0.openFleet(.graph) },
+            SwitchItem("sub.rules", "Rules", "Knowledge", "shield") { $0.openKnowledge(.rules) },
+            SwitchItem("sub.skills", "Skills", "Knowledge", "sparkles") { $0.openKnowledge(.skills) },
+            SwitchItem("sub.scripts", "Scripts", "Knowledge", "terminal") { $0.openKnowledge(.scripts) },
+        ]
         let sections = AppModel.sections.map { s in SwitchItem("section.\(s)", s, "settings", "gearshape") { $0.tab = .settings; $0.section = s } }
         let pins = m.snap.pinned.map { x in SwitchItem("pin.\(x.id)", x.preview, "pinned", "pin") { $0.reveal(x) } }
-        return threads + actions + tabs + sections + pins
+        return threads + actions + tabs + subviews + sections + pins
     }
     /// Names that start with the words come first, then words inside a name, then anything that holds them all.
     static func match(_ all: [SwitchItem], _ query: String) -> [SwitchItem] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased(), w = Words(q); guard !w.isEmpty else { return all.filter { !$0.id.hasPrefix("section.") } }
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased(), w = Words(q); guard !w.isEmpty else { return all.filter { !$0.id.hasPrefix("section.") && !$0.id.hasPrefix("sub.") } }
         func rank(_ i: SwitchItem) -> Int? { let t = i.title.lowercased(); return t.hasPrefix(q) ? 0 : t.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains { $0.hasPrefix(q) } ? 1 : w.areIn(i.title) ? 2 : w.areIn(i.title + " " + i.detail) ? 3 : nil }
         var out = all.enumerated().compactMap { n, i in rank(i).map { ($0, n, i) } }.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map(\.2)
         let words = query.trimmingCharacters(in: .whitespaces)

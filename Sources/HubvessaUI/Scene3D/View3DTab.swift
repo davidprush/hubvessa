@@ -21,7 +21,7 @@ struct View3DSide: View {
     @ObservedObject var m: AppModel
     var body: some View {
         let s = m.scene
-        SideList("Stage 3, approved order. Layout ideas from Archify's 3D view, rebuilt natively with Metal.") {
+        SideList() {
             Head("LAYERS")
             ForEach(Layer.allCases, id: \.self) { l in
                 let on = m.viewPick.layers.contains(l)
@@ -129,7 +129,7 @@ struct View3DDetails: View {
         }
         Panel("OPEN FROM HERE", "only moves to that tab", fill: true) {
             Wrap(gap: 7) {
-                ForEach([Tab.roadmap, .history, .files, .telemetry, .messages], id: \.self) { t in Btn(t == .messages ? "Message" : t.title) { if let n { m.openLinked(t, project: project?.name, name: n.name) } }.disabled(n == nil) }
+                ForEach(LinkedTarget.allCases, id: \.self) { t in Btn(t.title) { if let n { m.openLinked(t, project: project?.name, name: n.name) } }.disabled(n == nil) }
             }
             Spacer(minLength: 0)
         }

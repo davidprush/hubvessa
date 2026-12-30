@@ -27,10 +27,6 @@ struct MessagesSide: View {
             Head("SEARCH · FULL-TEXT")
             SearchBox(m: m)
             Spacer(minLength: 0)
-            Panel("DELIVERY") {
-                Para("Sent → stored on \(HubNames.machine) → read by \(HubNames.bot) → reply stored → shown here.")
-                Wrap { Pill(.good, "sent"); Pill(.good, "stored"); Pill(.accent, "read"); Pill(.cyan, "replied") }
-            }
         }
     }
 }
@@ -41,18 +37,50 @@ struct MessagesStrip: View {
         Spacer()
         Segments(["All", "Files", "Decisions"], m.showing.rawValue) { m.showing = Showing(rawValue: $0)! }
         Btn("Mark read") { m.markRead() }.disabled((m.current?.unread ?? 0) == 0 || !m.online)
+        InfoButton("messages", label: "Messages", m: m) {
+            InfoSection("THREAD DETAILS") {
+                VStack(spacing: 0) {
+                    Pair("With", HubNames.bot)
+                    Pair("Messages today", "\(m.today)")
+                    Pair("Attachments", "\(m.threadFiles.count)")
+                    Pair("Stored on", HubNames.machine)
+                    Pair("Search", "full-text")
+                }
+            }
+            Divider()
+            InfoSection("HOW A REPLY ARRIVES") {
+                Para("1. You send from any desk Mac.\n2. \(HubNames.machine) stores the message.\n\(m.wakeStep)\n4. \(HubNames.bot) reads it and writes a reply.\n5. The reply appears in this thread.")
+                let w = m.wakeNote
+                HStack(alignment: .firstTextBaseline, spacing: 6) { Dot(w.tone); Para(w.text, w.tone) }.padding(.top, 2)
+            }
+            Divider()
+            InfoSection("DELIVERY") {
+                Para("Sent → stored on \(HubNames.machine) → read by \(HubNames.bot) → reply stored → shown here.")
+                Wrap { Pill(.good, "sent"); Pill(.good, "stored"); Pill(.accent, "read"); Pill(.cyan, "replied") }
+            }
+        }
     }
 }
 struct MessagesTab: View {
     @ObservedObject var m: AppModel
     var body: some View {
         GeometryReader { g in
-            let side = max(300, (g.size.width - 12) * 0.345)
-            HStack(spacing: 12) {
+            let side: CGFloat = m.showsReceipts ? max(280, (g.size.width - 12) * 0.32) : 0
+            HStack(spacing: m.showsReceipts ? 12 : 0) {
                 Panel(m.found == nil ? m.title.uppercased() : "SEARCH", m.found.map { "\($0.count) found" } ?? "conversation", fill: true) {
-                    if let f = m.found { if let t = m.searchNote { Note(t, .warn, size: 11.5, wraps: true) }; Found(m: m, found: f) } else { Timeline(m: m, width: g.size.width - side - 34); if let a = m.working { ActivityRow(activity: a) }; Composer(m: m) }
+                    if let f = m.found {
+                        if let t = m.searchNote { Note(t, .warn, size: 11.5, wraps: true) }
+                        Found(m: m, found: f)
+                    } else {
+                        Timeline(m: m, width: max(320, g.size.width - side - (m.showsReceipts ? 34 : 22)))
+                        if let a = m.working { ActivityRow(activity: a) }
+                        Composer(m: m)
+                        AttachmentsStrip(m: m)
+                    }
                 }
-                ThreadDetails(m: m).frame(width: side)
+                if m.showsReceipts {
+                    Fits("decision receipts") { ReceiptList(m: m) }.frame(width: side)
+                }
             }
         }
     }
@@ -191,7 +219,7 @@ struct Composer: View {
             }
         }
         .background(PasteCatcher { m.dialog == nil && m.lightbox == nil && m.switcher == nil && m.paste() })
-        .background(KeyWatch { e, w in e.keyCode == 126 && e.isBare && !w.isComposingText && m.hints.isEmpty && m.composeUp(typing: writing, inText: w.isEditingText) })
+        .background(KeyWatch { e, w in !m.desk.focused && !(w.firstResponder is TerminalView) && e.keyCode == 126 && e.isBare && !w.isComposingText && m.hints.isEmpty && m.composeUp(typing: writing, inText: w.isEditingText) })
         .dropDestination(for: URL.self) { u, _ in m.attach(u); return true }
     }
     func chip(_ t: String, _ remove: @escaping () -> Void) -> some View {
@@ -217,27 +245,51 @@ struct Found: View {
         }
     }
 }
-struct ThreadDetails: View {
+/// Compact collapsible Attachments strip under the composer so downloads stay one click away while freeing the right column.
+struct AttachmentsStrip: View {
     @Environment(\.pal) private var p
     @ObservedObject var m: AppModel
     var body: some View {
-        Fits("thread details") { VStack(spacing: 12) {
-            Panel("THREAD DETAILS") {
-                VStack(spacing: 0) { Pair("With", HubNames.bot); Pair("Messages today", "\(m.today)"); Pair("Attachments", "\(m.threadFiles.count)"); Pair("Stored on", HubNames.machine); Pair("Search", "full-text") }
+        let files = m.threadFiles
+        VStack(alignment: .leading, spacing: 5) {
+            p.bd.frame(height: p.hair)
+            HStack(spacing: 6) {
+                Button { m.attachmentsOpen.toggle() } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: m.attachmentsOpen ? "chevron.down" : "chevron.right").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(p.t2)
+                        Image(systemName: "paperclip").font(.system(size: 10.5, weight: .medium)).foregroundStyle(p.cy)
+                        Text("ATTACHMENTS · \(files.count)").font(p.label(10.5, .semibold)).kerning(p.kern(0.4)).foregroundStyle(p.t2)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(m.attachmentsOpen ? "Collapse attachments" : "Expand attachments")
+                if !m.attachmentsOpen && !files.isEmpty {
+                    Note("click to show \(files.count) \(files.count == 1 ? "file" : "files")", .muted, size: 10.5)
+                }
+                Spacer(minLength: 0)
             }
-            if m.showsReceipts { ReceiptList(m: m) } else { Panel("HOW A REPLY ARRIVES") {
-                Para("1. You send from any desk Mac.\n2. \(HubNames.machine) stores the message.\n\(m.wakeStep)\n4. \(HubNames.bot) reads it and writes a reply.\n5. The reply appears in this thread.")
-                let w = m.wakeNote
-                HStack(alignment: .firstTextBaseline, spacing: 6) { Dot(w.tone); Para(w.text, w.tone) }.padding(.top, 2)
-            } }
-            Panel("ATTACHMENTS · \(m.threadFiles.count)", fill: true) {
-                if m.threadFiles.isEmpty { Para("Files sent in this conversation are listed here.") }
-                ScrollView { LazyVStack(spacing: 0) { ForEach(m.threadFiles) { f in
-                    Button { m.download(f) } label: {
-                        HStack(spacing: 8) { Text(f.kind).font(p.label(12.5)).foregroundStyle(p.cy); Text(f.name).font(.ui(13.5)).foregroundStyle(p.tx).lineLimit(1).truncationMode(.middle); Spacer(minLength: 4); Note(When.size(f.size)) }.frame(height: 26).contentShape(Rectangle())
-                    }.buttonStyle(.plain).help("Download \(f.name)").accessibilityLabel("Download \(f.name)")
-                } } }
+            if m.attachmentsOpen {
+                if files.isEmpty {
+                    Note("Files sent in this conversation appear here for one-click download.", .muted, size: 11)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(files) { f in
+                                Button { m.download(f) } label: {
+                                    HStack(spacing: 6) {
+                                        Text(f.kind).font(p.label(10.5, .semibold)).foregroundStyle(p.cy)
+                                        Text(f.name).font(.ui(12)).foregroundStyle(p.tx).lineLimit(1).truncationMode(.middle).frame(maxWidth: 190)
+                                        Note(When.size(f.size), .muted, size: 10.5)
+                                    }
+                                    .padding(.horizontal, 8).padding(.vertical, 4)
+                                    .background(RoundedRectangle(cornerRadius: p.native ? 6 : 3).fill(p.tx.opacity(p.dark ? 0.05 : 0.035)))
+                                    .overlay(RoundedRectangle(cornerRadius: p.native ? 6 : 3).strokeBorder(p.bd, lineWidth: p.hair))
+                                    .contentShape(Rectangle())
+                                }.buttonStyle(.plain).help("Download \(f.name)").accessibilityLabel("Download \(f.name)")
+                            }
+                        }
+                    }.frame(height: 28)
+                }
             }
-        } }
+        }
+        .padding(.top, 2)
     }
 }
