@@ -34,8 +34,8 @@ final class HubTests: Scratch {
         let (h, v, s) = try hub(), r = try records(v)
         XCTAssertEqual(r.entries, 12); XCTAssertEqual(r.history.map(\.when), r.history.map(\.when).sorted(by: >)); XCTAssertEqual(r.history.filter { $0.source == "Messages" }.map(\.event).sorted(), ["Cedar for the beds.", "Good. Keep the planting list read-only for now."])
         var q = Request(.history); q.text = "GREENHOUSE sprays"; XCTAssertEqual(v.answer(q).entries?.map(\.event), ["No sprays in the greenhouse"]); q.text = "nothing-like-this"; XCTAssertEqual(v.answer(q).entries, [])
-        // A damaged line is passed over; the rest still shows.
-        let f = h.root.appending(path: "history/history.jsonl"); try (String(contentsOf: f, encoding: .utf8) + "{broken\n").write(to: f, atomically: true, encoding: .utf8); XCTAssertEqual(try Entry.read(h, s).count, 12)
+        // A damaged line is shown as unreadable; the rest still shows.
+        let f = h.root.appending(path: "history/history.jsonl"); try (String(contentsOf: f, encoding: .utf8) + "{broken\n").write(to: f, atomically: true, encoding: .utf8); XCTAssertEqual(try Entry.read(h, s).count, 13); XCTAssertEqual(try Entry.read(h, s).filter { $0.kind == "unreadable" }.count, 1)
     }
     func testRulesAndSkills() throws {
         let r = try records(hub().1), u = try XCTUnwrap(r.rules)

@@ -17,6 +17,12 @@ final class Delegate: NSObject, NSApplicationDelegate {
             }
         }
         DispatchQueue.main.async { MainActor.assumeIsolated { Delegate.look() } }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { Delegate.model?.remindersDidWake() } }
+        }
+        NotificationCenter.default.addObserver(forName: NSNotification.Name.NSSystemTimeZoneDidChange, object: nil, queue: .main) { _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { Delegate.model?.remindersDidWake() } }
+        }
     }
     /// 1.0.1: the open conversation is marked read while Hubvessa is in front with its window on screen.
     func applicationDidBecomeActive(_ n: Notification) { lookSoon() }

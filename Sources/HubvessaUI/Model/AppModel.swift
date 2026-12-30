@@ -126,6 +126,8 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     @Published var reminderList: [Reminder]?
     @Published var reminderProblem: String?
     var reminderScheduler = ReminderScheduler()
+    @Published var reminderPermissionDenied = false
+    @Published var reminderWake = 0
     @Published var viewPick = ViewPick()
     @Published var graphPick = GraphPick()
     // Stage 4 planning: proposals, and what is chosen in Planning.
@@ -214,4 +216,12 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
         }
     }
     public func finish() { media.stop(); recordsTask?.cancel(); recordsTask = nil; loop?.cancel(); desk.close(); saveDrafts(); (hub as? HubLink)?.close() }
+}
+
+extension AppModel {
+    /// After sleep, or a time-zone change, schedule future reminders again and refresh the missed marks.
+    public func remindersDidWake() {
+        reminderWake += 1
+        Task { await reminderScheduler.sync(reminders, now: clock()); reminderPermissionDenied = reminderScheduler.permissionDenied }
+    }
 }

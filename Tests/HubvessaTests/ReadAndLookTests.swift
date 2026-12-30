@@ -122,11 +122,23 @@ extension WindowTests {
         try await settle(v, 20); XCTAssertEqual(m.shown.count, 290); XCTAssertLessThan(MarkdownCache.shared.count, 120, "only messages near the window are built"); XCTAssertGreaterThan(MarkdownCache.shared.count, 4); XCTAssertLessThan(try below(v), 3, "opens at the end")
         m.typed = "The newest one"; await m.deliver(); try await settle(v, 40); XCTAssertEqual(m.shown.last?.body, "The newest one"); XCTAssertLessThan(try below(v), 3, "sending goes to the end")
         try hub.add(message("# Reply\n\n" + String(repeating: "A long answer. ", count: 80), .bot)); await m.refresh(); try await settle(v, 40); XCTAssertLessThan(try below(v), 3, "a reply goes to the end")
-        let old = m.shown[40]; m.reveal(old); try await until("outlined", v) { m.focus == old.id }; XCTAssertEqual(m.focus, old.id); try await settle(v, 25) // the outline fades by itself after 2.6 s, which a busy Mac can reach
-        // The message being looked at has an outline; it must be inside the conversation, near its middle.
-        let r = bitmap(v, 1), c = NSColor(m.palette.tx).usingColorSpace(.sRGB)!; var rows: [Int] = []
-        for y in 130..<560 { var run = 0, best = 0; for x in 265..<840 { let a = r.colorAt(x: x, y: y)!; if abs(a.redComponent - c.redComponent) < 0.12, abs(a.blueComponent - c.blueComponent) < 0.12 { run += 1; best = max(best, run) } else { run = 0 } }; if best > 60 { rows.append(y) } }
-        XCTAssertGreaterThanOrEqual(rows.count, 1, "the message that was looked for is not on screen"); XCTAssertGreaterThan(try below(v), 1000)
+        let old = m.shown[40]; m.reveal(old); try await until("outlined", v) { m.focus == old.id }; XCTAssertEqual(m.focus, old.id)
+        // The outline fades by itself after 2.6 s. A fixed settle can finish after that fade on a busy Mac, and a smooth scroll can still be moving.
+        // Look until the outline is on screen, and stop while the focus is still held.
+        func outlineRows() -> Int {
+            let r = bitmap(v, 1), c = NSColor(m.palette.tx).usingColorSpace(.sRGB)!; var rows: [Int] = []
+            for y in 130..<560 { var run = 0, best = 0; for x in 265..<840 { let a = r.colorAt(x: x, y: y)!; if abs(a.redComponent - c.redComponent) < 0.12, abs(a.blueComponent - c.blueComponent) < 0.12 { run += 1; best = max(best, run) } else { run = 0 } }; if best > 60 { rows.append(y) } }
+            return rows.count
+        }
+        var rows = 0
+        for _ in 0..<40 {
+            v.layoutSubtreeIfNeeded()
+            rows = outlineRows()
+            if rows >= 1, (try? below(v)) ?? 0 > 1000 { break }
+            if m.focus != old.id { break }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        XCTAssertGreaterThanOrEqual(rows, 1, "the message that was looked for is not on screen"); XCTAssertGreaterThan(try below(v), 1000)
     }
 
     /// Two fingers over a wide code card move the conversation up and down, and the code sideways.

@@ -69,7 +69,7 @@ final class ForgivingTests: Scratch {
     }
     func testOtherHeadingsAreRead() {
         let d = day("# Saturday\n## ✅ **Completed:**\n* Beds built · by noon\n+ not mixed\n## In Progress\n1. Soil\n2) Seeds\n### Later today\n• Water\n## To Do\n- [x] Order twine\n- Paint\n## Needs You\n- Which wood?\n## Waiting on the Coordinator\n- A list\n## Summary\nDry.\n## Timeline\n- 09:10 started\n## Weather\nSunny\n")
-        XCTAssertEqual(d.items.map { "\($0.done ? "x" : "-")\($0.text)|\($0.note)" }, ["xOrder twine|", "-Paint|", "-Soil|", "-Seeds|", "-Water|", "xBeds built|by noon"]); XCTAssertEqual(d.decisions, ["Which wood?"]); XCTAssertEqual(d.waiting, ["A list"]); XCTAssertEqual(d.note, "Dry."); XCTAssertEqual(d.log, ["09:10 started"]); XCTAssertEqual(d.unread, ["Weather"], "what no list shows is named, not lost")
+        XCTAssertEqual(d.items.map { "\($0.done ? "x" : "-")\($0.text)|\($0.note)" }, ["xOrder twine|", "-Paint|", "-Soil|", "-Seeds|", "-Water|", "xBeds built|by noon", "xnot mixed|"]); XCTAssertEqual(d.decisions, ["Which wood?"]); XCTAssertEqual(d.waiting, ["A list"]); XCTAssertEqual(d.note, "Dry."); XCTAssertEqual(d.log, ["09:10 started"]); XCTAssertEqual(d.unread, ["Weather"], "what no list shows is named, not lost")
     }
     func testTheStandardHeadingWinsAndNothingIsGuessed() {
         let d = day("## Completed\n- Old\n## Plan\n- [ ] New\n## Undone things\n- x\n"); XCTAssertEqual(d.items.map(\.text), ["New"]); XCTAssertEqual(d.unread, ["Completed", "Undone things"]); XCTAssertEqual(day("## Plan\n- Just text · note\n").items, [PlanItem(text: "Just text", note: "note", done: false)])

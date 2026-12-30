@@ -7,9 +7,9 @@ root="$PWD"
 
 # Source paths are replaced so nothing about the building Mac ends up in the app. Two jobs keep memory use low and stay under the 2 GB swap cap.
 flags=(-c release --arch arm64 -j 2 -Xswiftc -file-prefix-map -Xswiftc "$root=/hubvessa" -Xswiftc -gnone)
-swift build $flags --product Hubvessa
-swift build $flags --product hubvessactl
-bin="$(swift build $flags --show-bin-path)"
+swift build "${flags[@]}" --product Hubvessa
+swift build "${flags[@]}" --product hubvessactl
+bin="$(swift build "${flags[@]}" --show-bin-path)"
 
 dist="${HUBVESSA_DIST:-dist}"
 app="$dist/Hubvessa.app"
@@ -29,9 +29,10 @@ span="libswiftCompatibilitySpan.dylib"
 for exe in "$app/Contents/MacOS/Hubvessa" "$app/Contents/Helpers/hubvessactl"; do
   strip -S -x "$exe"
   # Only the system's own library folders are searched at run time.
-  for p in $(otool -l "$exe" | awk '/LC_RPATH/{f=1} f&&/ path /{print $2; f=0}'); do
+  while IFS= read -r p; do
+    [[ -n "$p" ]] || continue
     [[ "$p" == /usr/lib/swift ]] || install_name_tool -delete_rpath "$p" "$exe" 2>/dev/null
-  done
+  done < <(otool -l "$exe" | awk '/LC_RPATH/{f=1} f&&/ path /{print $2; f=0}')
   # A part of Swift that macOS 15 does not have is carried along when it is needed.
   if otool -L "$exe" | grep -q "$span"; then
     mkdir -p "$app/Contents/Frameworks"

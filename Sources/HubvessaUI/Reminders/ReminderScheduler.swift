@@ -31,6 +31,12 @@ public struct SystemReminderCenter: ReminderCenter {
 @MainActor public final class ReminderScheduler {
     public let center: any ReminderCenter
     private var known = Set<String>()
+    /// True when the last sync could not schedule because notification permission was denied.
+    public private(set) var permissionDenied = false
+
+    public static func isMissed(_ reminder: Reminder, now: Date = Date()) -> Bool {
+        !reminder.done && reminder.at <= now.timeIntervalSince1970
+    }
 
     public init(center: any ReminderCenter = SystemReminderCenter()) {
         self.center = center
@@ -53,7 +59,10 @@ public struct SystemReminderCenter: ReminderCenter {
         if let l = reminder.link { info["link"] = l }
         content.userInfo = info
         let fireDate = Date(timeIntervalSince1970: reminder.at)
-        let comps = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fireDate)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        var comps = utc.dateComponents([.year, .month, .day, .hour, .minute, .second], from: fireDate)
+        comps.timeZone = TimeZone(secondsFromGMT: 0)
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
         return UNNotificationRequest(identifier: identifier(for: reminder.id), content: content, trigger: trigger)
     }
@@ -68,8 +77,9 @@ public struct SystemReminderCenter: ReminderCenter {
         let droppedIDs = known.subtracting(activeIDs).union(inactiveIDs)
         if !droppedIDs.isEmpty { center.removePending(identifiers: Array(droppedIDs).sorted()) }
         known = activeIDs
-        guard !active.isEmpty else { return }
-        guard await center.requestAuthorization() else { return }
+        guard !active.isEmpty else { permissionDenied = false; return }
+        guard await center.requestAuthorization() else { permissionDenied = true; return }
+        permissionDenied = false
         for (_, req) in active { try? await center.add(req) }
     }
 

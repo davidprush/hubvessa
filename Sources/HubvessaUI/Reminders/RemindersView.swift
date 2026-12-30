@@ -48,7 +48,7 @@ extension AppModel {
             if let list = a.reminders {
                 reminderList = list
                 reminderForm = ReminderForm()
-                await reminderScheduler.sync(list, now: clock())
+                await reminderScheduler.sync(list, now: clock()); reminderPermissionDenied = reminderScheduler.permissionDenied
             }
         } catch { reminderProblem = error.localizedDescription }
     }
@@ -57,7 +57,7 @@ extension AppModel {
         var q = Request(.reminders); q.reminder = ReminderAction(.toggle, id: r.id, done: !r.done)
         if let list = (try? await hub.call(q))?.reminders {
             reminderList = list
-            await reminderScheduler.sync(list, now: clock())
+            await reminderScheduler.sync(list, now: clock()); reminderPermissionDenied = reminderScheduler.permissionDenied
         }
     }
 
@@ -66,7 +66,7 @@ extension AppModel {
         if let list = (try? await hub.call(q))?.reminders {
             reminderList = list
             reminderScheduler.cancel(r.id)
-            await reminderScheduler.sync(list, now: clock())
+            await reminderScheduler.sync(list, now: clock()); reminderPermissionDenied = reminderScheduler.permissionDenied
         }
     }
 }
@@ -87,6 +87,7 @@ struct RemindersPanel: View {
                     Btn("Add", .primary) { Task { await m.addReminder() } }.disabled(!m.online)
                 }
                 if let err = m.reminderProblem { Note(err, .bad, wraps: true) }
+                if m.reminderPermissionDenied { Note("Notifications are off for Hubvessa. Reminders stay listed, and a missed one is marked Missed.", .warn, wraps: true) }
             }.padding(.bottom, 4)
             if m.reminders.isEmpty {
                 Vacant("No reminders yet", "Add a reminder above. Hubvessa stores it in hub/reminders and schedules a macOS notification.")
@@ -123,6 +124,7 @@ private struct ReminderRow: View {
                     .contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(reminder.done ? "Mark open" : "Mark done")
             Text(reminder.title).font(.ui(13)).strikethrough(reminder.done).foregroundStyle(reminder.done ? p.mu : p.tx).lineLimit(1).layoutPriority(1)
+            if ReminderScheduler.isMissed(reminder, now: m.clock()) || m.reminderWake < 0 { Pill(.warn, "Missed") }
             if let s = reminder.script { Pill(.cyan, s) }
             if let l = reminder.link { Pill(.plain, l) }
             Spacer(minLength: 8)

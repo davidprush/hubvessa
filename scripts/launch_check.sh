@@ -2,10 +2,15 @@
 # Opens the built app with a folder of its own and no HubMachine address, looks for its window, and quits it. Nothing is installed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app="$PWD/dist/Hubvessa.app"; home="$(mktemp -d)"
+app="$PWD/dist/Hubvessa.app"; app="$(cd "$(dirname "$app")" && pwd -P)/$(basename "$app")"; home="$(mktemp -d)"
 trap 'rm -rf "$home"' EXIT
 open -n -g --env HUBVESSA_HOME="$home" "$app"; sleep 5
-pid="$(pgrep -f "$app/Contents/MacOS/Hubvessa" | head -1)" || { echo "FAIL  the app did not stay open"; exit 1; }
+pid=""
+for cand in $(pgrep -x Hubvessa || true); do
+  cmd="$(ps -p "$cand" -o command= || true)"
+  if [[ "$cmd" == "$app/Contents/MacOS/Hubvessa" || "$cmd" == "$app/Contents/MacOS/Hubvessa "* ]]; then pid="$cand"; break; fi
+done
+[[ -n "$pid" ]] || { echo "FAIL  the app did not stay open"; exit 1; }
 cat > "$home/look.swift" <<'END'
 import CoreGraphics
 let me = Int(CommandLine.arguments[1])!

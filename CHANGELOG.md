@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.1 — 2026-12-30 (Polish)
+
+- Build 27: Roadmap keeps every row of a Next Priorities table, even when rows share a label such as Next or Later, and each stage has its own id. Today lists (Decisions waiting, Waiting on, Log and Note), Plan subheadings, and Roadmap stages, stage points and notes keep lines in every bullet style, numbered lines and prose. Text under the title, a file that is not valid UTF-8, and a link that leads outside the hub are named as not shown instead of being passed over.
+
+- Build 26: The long-thread outline check waits until the outline is on screen and the conversation has scrolled, before the outline fades. launch_check.sh finds the app by its executable name and confirms the full path, so a path with regex characters is matched literally. The 2.2.1 tests use a temporary fixture and neutral names.
+
+- Build 25: Today, Roadmap and History keep every line. A line that cannot be parsed is shown, or named as unreadable, instead of being dropped. Plain, nested, unknown-checkbox, prose and table lines under a plan stay visible. Setext and level-5 headings are read. A Waiting on heading is read whichever name it uses. History accepts CRLF, a BOM, fractional seconds and a space-separated date, and shows a damaged line as unreadable.
+- Reminders: a reminder whose time passed while it was open is marked Missed, including after wake and after the app was quit. Wake and time-zone changes schedule future reminders again. Notification times are stored as UTC instants, so a time-zone or DST change does not move them. Denied notification permission is shown on the Reminders panel.
+- Scripts: build_dmg.sh quotes its build flags and reads library paths line by line.
+
+
 ## 2.2.0 — 2026-12-28 (Polish)
 
 - Forgiving Markdown parser: Roadmap and Today accept alternate headings (Completed, In Progress, Active Workstreams, Done, Next) alongside the canonical headings without changing how existing files parse.

@@ -44,7 +44,7 @@ extension AppModel {
                 if let r = a.records {
                     self.records = r
                     self.reminderList = r.reminders
-                    await self.reminderScheduler.sync(r.reminders, now: self.clock())
+                    await self.reminderScheduler.sync(r.reminders, now: self.clock()); self.reminderPermissionDenied = self.reminderScheduler.permissionDenied
                 }
                 self.mark = a.mark
                 self.hubProblem = nil

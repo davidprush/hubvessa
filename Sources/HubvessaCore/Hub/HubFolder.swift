@@ -121,8 +121,19 @@ public struct HubFolder: Sendable {
     }
     /// A small text file, for the tabs that show what is written in it.
     func text(_ path: String) -> String? {
-        guard let u = try? place(path), let f = Self.facts(u), f.file, f.size <= 4 << 20 else { return nil }
+        guard let u = try? place(path), let f = Self.facts(u), f.file, f.size <= 32 << 20 else { return nil }
         return (try? Data(contentsOf: u)).map { String(decoding: $0, as: UTF8.self) }
+    }
+    /// True when the file can be read but holds bytes that are not UTF-8, which the text then shows as replacement characters.
+    func badText(_ path: String) -> Bool {
+        guard let u = try? place(path), let f = Self.facts(u), f.file, f.size <= 32 << 20, let d = try? Data(contentsOf: u) else { return false }
+        return String(data: d, encoding: .utf8) == nil
+    }
+    /// Names in a hub folder that the list leaves out, such as a link that leads outside the hub.
+    func leftOut(_ path: String) -> [String] {
+        guard let dir = try? place(path) else { return [] }
+        let shown = Set(((try? list(path))?.files ?? []).map(\.name) + ((try? list(path))?.folders ?? []).map(\.name))
+        return names(dir).filter { !shown.contains($0) }
     }
     func changed(_ path: String) -> Double { (try? place(path)).flatMap(Self.facts)?.changed ?? 0 }
 
