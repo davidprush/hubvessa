@@ -108,6 +108,9 @@ public struct Roadmap: Codable, Equatable, Identifiable, Sendable {
         unread = s.unread(used)
         // Text between the title and the first heading is on no list, so it is named.
         if s.parts.contains(where: { $0.level <= 1 && !$0.content.isEmpty }) { unread = (unread ?? []) + ["Text under the title"] }
+        if !s.head.isEmpty { unread = (unread ?? []) + ["Front matter"] }
+        let usedAll = used.union(used.flatMap { s.within($0).indices })
+        if usedAll.contains(where: { s.parts[$0].hasCodeBlock }) { unread = (unread ?? []) + ["Code block"] }
         for i in stages.indices { stages[i].order = i }
     }
     private static let columns = [["project", "name"], ["state", "status"], ["last change", "changed", "updated", "last updated"], ["next step", "next", "next steps"]]

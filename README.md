@@ -13,7 +13,7 @@ Native macOS command center and local-first messaging hub for coordinating AI bo
 
 | Field | Value |
 | :--- | :--- |
-| **Current Release** | `v2.2.1` (build `28`, public edition) |
+| **Current Release** | `v2.2.1` (build `29`, public edition) |
 | **Platform** | macOS 15+ (Apple Silicon / `arm64`) |
 | **Stack** | Swift 6.2, SwiftUI, AppKit, AVFoundation, PDFKit, Metal, CoreText, SQLite (zero third-party packages) |
 | **CLI Helper** | `hubvessactl` (bundled in `Hubvessa.app/Contents/Helpers/hubvessactl`) |
@@ -92,11 +92,11 @@ Hubvessa/
 │   ├── HubvessaApp/              # Native macOS app entry point and hubvessa:// URL handler
 │   └── hubvessactl/              # Bundled CLI helper for hub setup, self-check, and scripting
 ├── Tests/HubvessaTests/          # Unit, parser, terminal, media preview, deep link, reminder, and UI suites
-├── Resources/                    # Info.plist (version 2.2.1, build 27, hubvessa:// scheme) & AppIcon.icns
+├── Resources/                    # Info.plist (version 2.2.1, build 29, hubvessa:// scheme) & AppIcon.icns
 ├── scripts/                      # build_dmg.sh (-j 2 release build cap) & verification helpers
 ├── docs/screenshots/             # Curated 2.2.1 Light/Dark Retina (2800×1640) screenshots
 ├── LICENSE, NOTICE, LICENSES/    # MIT license & bundled attribution records
-├── CHANGELOG.md                  # Release history through 2.2.1 build 27
+├── CHANGELOG.md                  # Release history through 2.2.1 build 29
 ├── CONTRIBUTING.md               # Contribution & verification standards
 └── GROK_CONTEXT.md               # Machine-oriented architecture & agent context
 ```

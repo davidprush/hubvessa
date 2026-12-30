@@ -4,7 +4,7 @@ Machine-oriented context for future Grok Bot sessions evaluating, testing, or ex
 
 ## Project Identity
 - **App:** Hubvessa (native macOS Apple Silicon local-first AI messaging & operations hub)
-- **Current Release State:** `v2.2.1` (build `28`, public edition)
+- **Current Release State:** `v2.2.1` (build `29`, public edition)
 - **Language / Toolchain:** Swift 6.2 (`swift-tools-version: 6.2`), macOS 15+ (`arm64`), SwiftUI + AppKit + AVFoundation + PDFKit + Metal + CoreText + system SQLite (zero third-party Swift packages; no direct WebKit or AVKit link)
 - **License:** MIT (`LICENSE`, `NOTICE`, `LICENSES/` — bundled inside `Hubvessa.app`)
 
