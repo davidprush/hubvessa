@@ -2,6 +2,8 @@
 
 ## 2.2.1 — 2026-12-30 (Polish)
 
+- Build 28: Restored compatibility with older 2.x helpers when Stage.order or newer Records fields are absent, while keeping decoded stage ids unique. History flags escaping symlinks and invalid UTF-8 entries using the existing unreadable entry mechanism. Roadmap keeps direct bullets under ## Stages alongside ### subsections, plain prose inside stages, and bullet-only ## Projects sections. Today flags fenced code blocks and front matter, and avoids swallowing leading --- dividers that are not real front matter. Terminal glyph and session tests register host Nerd Fonts in-process with .process scope or skip explicitly when none is available.
+
 - Build 27: Roadmap keeps every row of a Next Priorities table, even when rows share a label such as Next or Later, and each stage has its own id. Today lists (Decisions waiting, Waiting on, Log and Note), Plan subheadings, and Roadmap stages, stage points and notes keep lines in every bullet style, numbered lines and prose. Text under the title, a file that is not valid UTF-8, and a link that leads outside the hub are named as not shown instead of being passed over.
 
 - Build 26: The long-thread outline check waits until the outline is on screen and the conversation has scrolled, before the outline fades. launch_check.sh finds the app by its executable name and confirms the full path, so a path with regex characters is matched literally. The 2.2.1 tests use a temporary fixture and neutral names.

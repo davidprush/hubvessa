@@ -13,6 +13,22 @@ import SwiftUI
         let all = ((try? FileManager.default.contentsOfDirectory(atPath: p)) ?? []).filter { $0.hasSuffix(".ttf") }.map { URL(fileURLWithPath: p).appending(path: $0) }; for u in all { CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil) }
         return Array(Set(all.compactMap { (CTFontManagerCreateFontDescriptorsFromURL($0 as CFURL) as? [CTFontDescriptor])?.first.flatMap { CTFontDescriptorCopyAttribute($0, kCTFontFamilyNameAttribute) as? String } })).sorted()
     }()
+    static let registeredHostFonts: [String] = {
+        var dirs = [
+            FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Fonts"),
+            URL(fileURLWithPath: "/Library/Fonts"),
+        ]
+        if let p = ProcessInfo.processInfo.environment["HUBVESSA_FONTS"] { dirs.insert(URL(fileURLWithPath: p), at: 0) }
+        for d in dirs {
+            for name in ((try? FileManager.default.contentsOfDirectory(atPath: d.path)) ?? []) {
+                let low = name.lowercased()
+                guard low.hasSuffix(".ttf") || low.hasSuffix(".otf") else { continue }
+                guard low.contains("meslo") || low.contains("nerd") || low.contains("symbols") else { continue }
+                CTFontManagerRegisterFontsForURL(d.appending(path: name) as CFURL, .process, nil)
+            }
+        }
+        return (CTFontManagerCopyAvailableFontFamilyNames() as? [String]) ?? NSFontManager.shared.availableFontFamilies
+    }()
     var here: [TerminalFont] { [TerminalFont(), TerminalFont(installed: [])] + Self.extra.filter { !$0.hasPrefix("Symbols") }.map { TerminalFont(installed: [$0]) } }
 
     func testNerdFontsComeInTheRightOrder() {
@@ -32,7 +48,7 @@ import SwiftUI
         for f in here { let g = TerminalGlyphs(f); for v in Self.prompt { for face in [TerminalStyleFace.plain, .bold] {
             let s = try XCTUnwrap(g.sign(v, face), String(v, radix: 16)); if case .glyph(let font, let glyph, _) = s { XCTAssertNotEqual(glyph, 0); XCTAssertFalse((CTFontCopyPostScriptName(font) as String).contains("LastResort"), String(v, radix: 16)) }
         } } }
-        let f = TerminalFont(); guard f.family != nil else { throw XCTSkip("No Nerd Font is installed here") }
+        let f = TerminalFont(installed: Self.registeredHostFonts); guard f.family != nil else { throw XCTSkip("No Nerd Font is available to the test process") }
         for v in Self.prompt where !(0xe0b0...0xe0bf).contains(v) { let g = try XCTUnwrap(f.find(Unicode.Scalar(v)!), "\(f.family!) \(String(v, radix: 16))"); var u = Array(String(Character(Unicode.Scalar(v)!)).utf16), got = [CGGlyph](repeating: 0, count: u.count); XCTAssertTrue(CTFontGetGlyphsForCharacters(g.font, &u, &got, u.count)); XCTAssertEqual(got[0], g.glyph) }
     }
     func testWithoutANerdFontTheUsualSignsAreStillKnown() throws {

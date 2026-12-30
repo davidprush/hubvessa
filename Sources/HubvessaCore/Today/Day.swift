@@ -46,6 +46,9 @@ public struct Day: Codable, Equatable, Identifiable, Sendable {
         log = list("Log", ["timeline", "activity"]); unread = s.unread(used)
         // Text between the title and the first heading is on no list, so it is named.
         if s.parts.contains(where: { $0.level <= 1 && !$0.content.isEmpty }) { unread = (unread ?? []) + ["Text under the title"] }
+        if !s.head.isEmpty { unread = (unread ?? []) + ["Front matter"] }
+        let usedAll = used.union(used.flatMap { s.within($0).indices })
+        if usedAll.contains(where: { s.parts[$0].hasCodeBlock }) { unread = (unread ?? []) + ["Code block"] }
     }
     private static let lists: [([String], Bool)] = [(["today's plan", "todays plan", "tasks", "to do", "todo"], false), (["in progress", "active workstreams"], false), (["next", "up next", "next up"], false), (["completed", "done", "shipped"], true)]
     /// Every line under a plan heading is kept. A checkbox sets done. Any other line is shown as an open item.

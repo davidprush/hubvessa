@@ -46,6 +46,7 @@ struct Sheet {
                 return l.firstMatch(of: /^(?:[+•‣◦–]|\d{1,3}[.)])\s+(.+)$/).map { String($0.1).trimmingCharacters(in: .whitespaces) }
             }
         }
+        var hasCodeBlock: Bool { content.contains { l in if let f = l.first, f == "\u{60}" || f == "~" { return l.prefix(while: { $0 == f }).count >= 3 }; return false } }
         var isBlank: Bool { lines.allSatisfy(\.isEmpty) }
         func value(_ name: String) -> String? { lines.first { $0.lowercased().hasPrefix(name.lowercased() + ":") }.map { String($0.dropFirst(name.count + 1)).trimmingCharacters(in: .whitespaces) } }
         var text: String { lines.filter { !$0.isEmpty && !$0.hasPrefix("|") && !$0.hasPrefix("- ") && !$0.hasPrefix("* ") }.joined(separator: " ") }
@@ -56,8 +57,18 @@ struct Sheet {
         if t.hasPrefix("\u{FEFF}") { t.removeFirst() }
         var lines = t.components(separatedBy: .newlines)[...]
         if lines.first == "---", let end = lines.dropFirst().firstIndex(of: "---") {
-            for l in lines[1..<end] { if let i = l.firstIndex(of: ":") { head[l[..<i].trimmingCharacters(in: .whitespaces).lowercased()] = l[l.index(after: i)...].trimmingCharacters(in: CharacterSet(charactersIn: " \"")) } }
-            lines = lines[(end + 1)...]
+            let body = lines[1..<end]
+            let valid = !body.isEmpty && body.allSatisfy { l in
+                let trimmed = l.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty { return true }
+                guard let i = trimmed.firstIndex(of: ":") else { return false }
+                let key = trimmed[..<i].trimmingCharacters(in: .whitespaces)
+                return key.wholeMatch(of: /[A-Za-z][A-Za-z0-9 _-]*/) != nil
+            }
+            if valid {
+                for l in body { if let i = l.firstIndex(of: ":") { head[l[..<i].trimmingCharacters(in: .whitespaces).lowercased()] = l[l.index(after: i)...].trimmingCharacters(in: CharacterSet(charactersIn: " \"")) } }
+                lines = lines[(end + 1)...]
+            }
         }
         var now = Part(level: 1, title: ""), fence: Character?
         let raws = Array(lines)

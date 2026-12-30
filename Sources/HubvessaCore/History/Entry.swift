@@ -9,11 +9,16 @@ public struct Entry: Codable, Equatable, Identifiable, Sendable {
     private struct Line: Codable { var when: String, project: String?, kind: String?, event: String, by: String?, text: String?, links: [String]? }
     static func read(_ h: HubFolder, _ s: MessageStore) throws -> [Entry] {
         var all: [Entry] = []; let date = ISO8601DateFormatter()
-        for p in logs(h) {
+        let listed = logs(h)
+        let listedNames = Set(listed.map { ($0 as NSString).lastPathComponent })
+        for p in listed {
             let name = (p as NSString).lastPathComponent
             guard let body = h.text(p) else {
                 all.append(Entry(id: "\(p)#unreadable", when: h.changed(p), project: "History", kind: "unreadable", event: "\(name) could not be read", by: "", text: "The file is missing or larger than the reader allows.", links: [], source: name))
                 continue
+            }
+            if h.badText(p) {
+                all.append(Entry(id: "\(p)#badutf8", when: h.changed(p), project: "History", kind: "unreadable", event: "\(name) is not valid UTF-8", by: "", text: "This file is not valid UTF-8.", links: [], source: name))
             }
             var text = body
             if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
@@ -26,6 +31,10 @@ public struct Entry: Codable, Equatable, Identifiable, Sendable {
                     all.append(Entry(id: "\(p)#\(i)", when: h.changed(p), project: "History", kind: "unreadable", event: "Unreadable line \(i + 1) in \(name)", by: "", text: l, links: [], source: name))
                 }
             }
+        }
+        for name in h.leftOut("history").filter({ $0.hasSuffix(".jsonl") && !listedNames.contains($0) }) {
+            let p = "history/" + name
+            all.append(Entry(id: "\(p)#unreadable", when: 0, project: "History", kind: "unreadable", event: "\(name) could not be read", by: "", text: "This file could not be read.", links: [], source: name))
         }
         for m in try s.decisions() { all.append(Entry(id: m.id, when: m.sent, project: "Messages", kind: "decision", event: m.preview, by: m.name, text: m.body, links: ["Message"] + m.cites, source: "Messages")) }
         for j in Job.read(h) { all.append(Entry(id: j.id, when: j.started, project: j.name, kind: j.kind == "soak" ? "soak" : "build", event: "\(j.kind.prefix(1).uppercased() + j.kind.dropFirst()): \(j.state)", by: HubNames.machine, text: j.detail, source: "build records")) }

@@ -92,7 +92,10 @@ extension WindowTests {
         let a = try m.desk.add(.local), _ = try m.desk.add(.remote, name: "Greenhouse", host: "greenhouse.local", account: "sam"); try m.desk.rename(a, "Garden logs"); return m
     }
     func testSignsLigaturesAndSessionsInEveryTheme() async throws {
-        let m = try await sessions(); m.desk.live = true; defer { m.desk.close() }; let a = m.desk.list.all[2].id
+        let font = TerminalFont(installed: TerminalGlyphTests.registeredHostFonts)
+        guard font.family != nil else { throw XCTSkip("No Nerd Font is available to the test process") }
+        let usual = TerminalGlyphs.shared; TerminalGlyphs.shared = TerminalGlyphs(font)
+        let m = try await sessions(); m.desk.live = true; defer { m.desk.close(); TerminalGlyphs.shared = usual }; let a = m.desk.list.all[2].id
         for (look, theme) in Self.looks { for (n, size) in [("", Self.sizes[0].1), ("-smallest", Self.sizes[2].1)] {
             m.setLook(look); m.showTerminal(); m.desk.change(to: a); m.desk.session.reset(); let (win, v) = try await opened(m, size); defer { win.orderOut(nil); win.contentView = nil }; let s = m.desk.session
             try await until("a prompt", v) { s.state == .prompt }; s.type("source ./signs.sh\r"); try await until("printed", v) { s.screen.plain().contains("0 failed") && s.state == .prompt && s.screen.plain().hasSuffix("❯") }; s.type("echo ready -> 'a => b' !== c"); try await until("typed", v) { s.screen.plain().hasSuffix("!== c") }; try await settle(v)

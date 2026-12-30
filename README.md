@@ -13,7 +13,7 @@ Native macOS command center and local-first messaging hub for coordinating AI bo
 
 | Field | Value |
 | :--- | :--- |
-| **Current Release** | `v2.2.1` (build `27`, public edition) |
+| **Current Release** | `v2.2.1` (build `28`, public edition) |
 | **Platform** | macOS 15+ (Apple Silicon / `arm64`) |
 | **Stack** | Swift 6.2, SwiftUI, AppKit, AVFoundation, PDFKit, Metal, CoreText, SQLite (zero third-party packages) |
 | **CLI Helper** | `hubvessactl` (bundled in `Hubvessa.app/Contents/Helpers/hubvessactl`) |
