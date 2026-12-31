@@ -82,8 +82,22 @@ extension AppModel {
     /// ssh as Settings, Connection says, with the key the app's own connection uses, unless the session names another host or account.
     func terminalLaunch(_ i: TerminalInfo) throws -> TerminalLaunch {
         guard i.kind == .remote else { return .local() }
-        var a = prefs.address; if a.here { if i.host.isEmpty { return .local() }; a = Address() }; if !i.host.isEmpty { a.host = i.host; a.account = i.account } else if !i.account.isEmpty { a.account = i.account }
-        return try .remote(a, key: a == prefs.address ? (hub as? HubLink)?.key : nil, keys: ThisMac.keys())
+        if access.monitoring { throw HubError("This Mac is a read-only monitor and does not open remote terminal sessions.") }
+        var a = prefs.address; if a.here { if i.host.isEmpty { return .local() }; a = Address() }
+        if !i.host.isEmpty {
+            if !a.hosts.contains(where: { HubProfile.normalHost($0) == HubProfile.normalHost(i.host) }) {
+                // Another machine has its own SSH settings; never carry the hub's host-key alias or fallback addresses to it.
+                let m = machineSetup.machines.first { MachineSetup.same($0.name, i.host) || $0.addresses.contains { HubProfile.normalHost($0) == HubProfile.normalHost(i.host) } } ?? HubNames.current.machineConfig(at: i.host) ?? HubProfile.edition().machineConfig(at: i.host)
+                a.fallbacks = []; a.identity = m?.identity ?? ""; a.hostKeyAlias = m?.hostKeyAlias ?? ""
+                if let m, HubProfile.normalHost(m.name) == HubProfile.normalHost(i.host), let first = m.addresses.first {
+                    a.host = first
+                    a.account = i.account.isEmpty && machineSetup.machine(m.name) != nil ? m.account : i.account
+                    return try .remote(a, key: nil, keys: ThisMac.keys())
+                }
+            }
+            a.host = i.host; a.account = i.account
+        } else if !i.account.isEmpty { a.account = i.account }
+        return try .remote(a, key: a == prefs.address ? hubLink?.key : nil, keys: ThisMac.keys())
     }
     /// Opens Terminal with the block at the prompt. Nothing is run until Return is pressed there.
     func sendToTerminal(_ c: CodeBlock, from x: Message) {

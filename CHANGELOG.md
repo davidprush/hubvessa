@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.3 — 2026-12-30 (Helper update)
+
+- Builds 31 and 32: On the first connection, an older hub helper on the same protocol is updated with the helper this app carries, and the earlier helper is kept beside it. If that update fails, Settings shows the reason and an Update helper button. Connection errors name the account and host that were tried. scripts/preflight_desk_keys.zsh checks, read-only, that every desk public key listed in private config is authorized for the hub account, and names any missing key.
+- Build 32: The image-cache test now uses a deterministic bounded cache and also checks that every picture is recovered from disk after the memory cache drops it.
+- Build 32: The first start and Settings > Macs let people add their own Macs, with ordered addresses, an account for each hub, and a role: hub, build host, desk client or read-only monitor. A new public installation starts without any Macs. PublicAgnostic223Tests checks the public release for a preset fleet.
+
+## 2.2.2 — 2026-12-30 (Fleet Fix)
+
+- The edition profile now supplies the default hub connection and moves saved connections from an earlier hub once, keeping a backup of the old settings. Helper updates, moves, and terminal sessions use the SSH settings of the machine they reach.
+
+- Build 30: Added ordered multi-address fallback per hub (LAN/.local and Tailscale) with clear all-failed diagnostics mentioning Tailscale and ProtonVPN LAN access. Added optional per-machine SSH identity file, HostKeyAlias, and account selection while respecting ~/.ssh/config by default. Made machine roles and primary/fallback builder targets configurable and independent of which Mac hosts the hub, and updated Telemetry to show all configured desks/machines. Deduplicated symlinked SSH keys in ThisMac.keys, preferring the current Mac's name. Maintained full backwards compatibility when decoding older profiles, preferences, sources and telemetry payloads.
+
 ## 2.2.1 — 2026-12-30 (Polish)
 
 - Build 29: Roadmap flags fenced code blocks and front matter as not shown, the same way Today does.

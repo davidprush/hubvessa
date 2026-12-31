@@ -53,7 +53,7 @@ struct SettingsStrip: View {
 }
 struct SettingsTab: View {
     @ObservedObject var m: AppModel
-    var body: some View { if m.section == AppModel.librarySection { LibraryPage(m: m) } else if m.section == AppModel.hubSection { HubPage(m: m) } else { usual } }
+    var body: some View { if m.section == AppModel.librarySection { LibraryPage(m: m) } else if m.section == AppModel.hubSection { HubPage(m: m) } else if m.section == AppModel.machinesSection { MachineSetupView(m: m).frame(maxWidth: 720).frame(maxWidth: .infinity, alignment: .topLeading) } else { usual } }
     private var usual: some View {
         GeometryReader { g in
             HStack(spacing: 12) {
@@ -98,16 +98,43 @@ struct ConnectionCard: View {
         if m.prefs.way == .mac { Panel("CONNECTION", "to \(HubNames.machine)", chosen: m.section == "Connection") {
             Setting("The hub is") { Segments(["This Mac", "Local network", "SSH"], 0) { if $0 > 0 { m.setWay($0 == 1 ? .local : .ssh) } } }
             Pair("Helper", m.prefs.helper); Pair("SSH key", "not needed on this Mac"); state
+            if let note = m.helperNotice {
+                Para(note)
+                HStack { Spacer(); Btn(m.isBusy ? "Working…" : "Update helper", .primary) { Task { await m.updateHubHelper() } }.disabled(m.isBusy) }
+            }
         } } else { Panel("CONNECTION", "to \(HubNames.machine)", chosen: m.section == "Connection") {
             Setting("Reach \(HubNames.machine) over") { Segments(["Local network", "SSH"], local ? 0 : 1) { m.setWay($0 == 0 ? .local : .ssh) } }
             Setting(local ? "\(HubNames.machine) address" : "SSH name or address") {
                 if local { Pick("Find ▾", label: "Find Macs on this network") { if m.nearby.isEmpty { Text("No Macs with Remote Login found yet") }; ForEach(m.nearby, id: \.self) { h in Button(h) { m.pickNearby(h) } } } }
                 Field(local ? "name.local" : "name, address or ssh alias", local ? $m.prefs.localHost : $m.prefs.sshHost) { m.reconnect() }.frame(width: 200)
             }
-            Setting("Account, helper") { Field("same account", $m.prefs.account) { m.reconnect() }.frame(width: 104); Field(Address.usualHelper, $m.prefs.helper) { m.reconnect() }.frame(width: 212).help("Where hubvessactl is on \(HubNames.machine)") }
+            Setting("Fallback addresses") {
+                Field("backup.example.ts.net, …", Binding(
+                    get: { m.prefs.fallbacks.joined(separator: ", ") },
+                    set: { m.prefs.fallbacks = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
+                )) { m.reconnect() }.frame(width: 210).help("Ordered backup addresses tried if the first cannot be reached")
+            }
+            Setting("Account, helper") {
+                Pick("▾", label: "Choose account") {
+                    Button("Same account") { m.prefs.account = ""; m.reconnect() }
+                    ForEach(Array(NSOrderedSet(array: ([HubNames.current.account] + HubNames.current.machines.map(\MachineConfig.account)).filter { !$0.isEmpty })) as? [String] ?? [], id: \.self) { acct in
+                        Button(acct) { m.prefs.account = acct; m.reconnect() }
+                    }
+                }
+                Field("same account", $m.prefs.account) { m.reconnect() }.frame(width: 82)
+                Field(Address.usualHelper, $m.prefs.helper) { m.reconnect() }.frame(width: 164).help("Where hubvessactl is on \(HubNames.machine)")
+            }
+            Setting("SSH identity, alias") {
+                Field("~/.ssh/config default", $m.prefs.identity) { m.reconnect() }.frame(width: 132).help("Optional identity file; leave empty to use ~/.ssh/config")
+                Field("HostKeyAlias", $m.prefs.hostKeyAlias) { m.reconnect() }.frame(width: 108).help("Optional SSH HostKeyAlias; leave empty to use ~/.ssh/config")
+            }
             // The reason for a failed connection can take three lines, so it takes the key row's place.
             if case .offline = m.link {} else { Pair("SSH key", "this Mac's own key, no password prompts") }
             state
+            if let note = m.helperNotice {
+                Para(note)
+                HStack { Spacer(); Btn(m.isBusy ? "Working…" : "Update helper", .primary) { Task { await m.updateHubHelper() } }.disabled(m.isBusy) }
+            }
         } }
     }
     @ViewBuilder private var state: some View {

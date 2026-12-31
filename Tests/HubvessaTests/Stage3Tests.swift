@@ -6,6 +6,16 @@ import Metal
 @testable import HubvessaUI
 
 final class SceneTests: Scratch {
+    private var savedNames: HubProfile?
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        savedNames = HubNames.current
+        HubNames.current = HubProfile(machine: HubNames.machine, bot: HubNames.bot, key: HubNames.key)
+    }
+    override func tearDownWithError() throws {
+        if let savedNames { HubNames.current = savedNames }
+        try super.tearDownWithError()
+    }
     func input() throws -> SceneInput {
         let s = try store(); try Demo.fill(s, day: Demo.day); try Demo.fillHub(folder)
         let v = Service(s), r = v.answer(Request(.records)).records

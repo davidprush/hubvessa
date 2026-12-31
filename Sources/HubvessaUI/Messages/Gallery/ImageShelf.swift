@@ -44,14 +44,43 @@ actor PictureReader {
         while total > limit, all.count > 1, let old = all.popLast() { try? fm.removeItem(at: old.0); total -= old.2 }
     }
 }
+/// Small pictures in memory. The app uses NSCache, which can drop them when memory is low.
+/// Tests can use a deterministic bounded cache that drops only the least recently used pictures.
+@MainActor final class PictureCache {
+    private let system: NSCache<NSString, Picture>?
+    private var entries: [(key: String, picture: Picture, cost: Int)] = []
+    private var limit = 0
+    init(deterministic: Bool = false) { system = deterministic ? nil : NSCache<NSString, Picture>() }
+    var totalCostLimit: Int {
+        get { system?.totalCostLimit ?? limit }
+        set { limit = newValue; system?.totalCostLimit = newValue; trim() }
+    }
+    var countLimit: Int { system?.countLimit ?? 0 }
+    func object(forKey key: NSString) -> Picture? {
+        if let system { return system.object(forKey: key) }
+        guard let i = entries.firstIndex(where: { $0.key == key as String }) else { return nil }
+        let e = entries.remove(at: i); entries.append(e); return e.picture
+    }
+    func setObject(_ obj: Picture, forKey key: NSString, cost: Int) {
+        if let system { system.setObject(obj, forKey: key, cost: cost); return }
+        entries.removeAll { $0.key == key as String }
+        entries.append((key as String, obj, cost)); trim()
+    }
+    func removeAllObjects() { system?.removeAllObjects(); entries.removeAll() }
+    private func trim() {
+        guard system == nil else { return }
+        while limit > 0, !entries.isEmpty, entries.reduce(0, { $0 + $1.cost }) > limit { entries.removeFirst() }
+    }
+}
+
 @MainActor final class ImageShelf {
     /// Small copies in memory: 32 MB at most. On disk: 512 MB at most.
     nonisolated static let memory = 32 * 1024 * 1024, disk = 512 << 20
     nonisolated static let pixels = 480, fullPixels = 6000
-    let cache = NSCache<NSString, Picture>(), folder: URL
+    let cache: PictureCache, folder: URL
     private let hub: () -> any Hub, reader = PictureReader()
     private var coming: [String: Task<URL, any Error>] = [:]
-    init(_ folder: URL, hub: @escaping () -> any Hub) { self.folder = folder; self.hub = hub; cache.totalCostLimit = Self.memory }
+    init(_ folder: URL, cache: PictureCache? = nil, hub: @escaping () -> any Hub) { self.folder = folder; self.hub = hub; self.cache = cache ?? PictureCache(); self.cache.totalCostLimit = Self.memory }
 
     /// Named after the attachment and its SHA-256, so a changed file can never be mistaken for the one that is kept.
     static func key(_ a: Attachment) -> String { let ok = { (s: String) in s.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") } }; return "\(ok(a.id).prefix(64))-\(ok(a.sha256).prefix(64))" }

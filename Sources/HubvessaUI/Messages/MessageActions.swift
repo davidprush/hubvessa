@@ -41,9 +41,11 @@ extension AppModel {
             do {
                 let a = try await hub.call(q)
                 guard r == round else { again = true; continue }
+                if let h = a.helper, helperVersion != h { helperVersion = h }
                 follow(a)
                 if let s = a.snapshot { if t == thread { snap = s; loaded = "\(t)|\(q.limit!)" } else { again = true }; notice(s) }
                 if link != .online { link = .online }
+                Task { await self.considerHelperUpdate() }
                 autoMarkRead()
                 let w = a.wake.flatMap(Wake.init); if wake != w { wake = w }
                 let now = a.activity ?? [:]; if doing != now { doing = now }; if roster != a.roster { roster = a.roster }
@@ -53,8 +55,12 @@ extension AppModel {
     /// The hub that answers says what it is called. Helpers before 2.0.0 say it only by their first conversation.
     func follow(_ a: Reply) {
         guard let s = a.snapshot, let first = s.threads.first else { return }
-        if helperVersion != a.helper { helperVersion = a.helper }
-        var n = a.names ?? HubNames.current; n.key = first.id; n.bot = first.title
+        if let h = a.helper, helperVersion != h { helperVersion = h }
+        var reported = (a.names ?? HubNames.current).retainingFleet(from: HubProfile.edition())
+        if machineSetup.configured {
+            reported = machineSetup.apply(to: reported)
+        }
+        var n = reported; n.key = first.id; n.bot = first.title
         guard n != HubNames.current, n.isUsable else { return }
         let was = HubNames.key; HubNames.current = n; if thread == was, was != n.key { thread = n.key }; objectWillChange.send()
     }

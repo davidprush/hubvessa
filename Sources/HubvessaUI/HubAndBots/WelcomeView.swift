@@ -12,6 +12,7 @@ struct WelcomeView: View {
                 switch m.welcome {
                 case .form: form
                 case .connect: connect
+                case .machines: MachineSetupView(m: m, firstRun: true)
                 default: choose
                 }
             }.padding(20).frame(width: 560).background(RoundedRectangle(cornerRadius: p.corner).fill(p.card)).overlay(RoundedRectangle(cornerRadius: p.corner).strokeBorder(p.bs, lineWidth: p.hair)).overlay { if !p.native { Corners().fill(p.ac).allowsHitTesting(false) } }.accessibilityAddTraits(.isModal)
@@ -22,6 +23,7 @@ struct WelcomeView: View {
         title("Welcome to Hubvessa", "You and your bots meet on a hub: one Mac that keeps messages, projects and records. Where should yours be?")
         option("On this Mac", "Nothing else is needed. You can move the hub to another Mac later.") { m.hubForm.here = true; m.hubForm.machine = m.mac; m.welcome = .form }
         option("On another Mac", "A Mac that is always on, reached over your network or Tailscale.") { m.hubForm.here = false; m.hubForm.machine = ""; m.welcome = .form }
+        option("Add your own Macs", "Add a hub and other Macs, choose their accounts and roles, and put their addresses in order.") { m.welcome = .machines }
         option("I have a hub already", "Open Connection and give its address.") { m.leaveWelcome(); m.tab = .settings; m.section = "Connection" }
         HStack { Spacer(); Btn("Later") { m.leaveWelcome() } }
     }

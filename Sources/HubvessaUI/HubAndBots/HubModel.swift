@@ -7,10 +7,28 @@ enum HubPart: Int, CaseIterable { case hub, bots, ways, move; var title: String 
 /// What is under way, or how the last step ended.
 struct HubTask { var doing: String?, steps: [SetupStep] = [], problem: String?, invite: String?, progress: MoveProgress? }
 struct HubForm { var here = true, host = "", account = "", machine = "", coordinator = "", newBot = "", key = "", keyBot = "", webhook = "", secret = "", bearer = false, moveHere = false, moveHost = "", moveAccount = "", days = 14, carry = false }
-enum Welcome: Equatable { case choose, form, connect }
+enum Welcome: Equatable { case choose, form, connect, machines }
 /// Where a hub is, in the form both ends of a move are remembered.
-struct HubPlaceInfo: Codable, Equatable { var way: Preferences.Way, host: String, account: String, helper: String, name: String
-    var address: Address { way == .mac ? .onThisMac(helper) : Address(host: host, account: account, helper: helper) }
+struct HubPlaceInfo: Codable, Equatable {
+    var way: Preferences.Way, host: String, account: String, helper: String, name: String
+    var fallbacks: [String]? = nil, identity: String? = nil, hostKeyAlias: String? = nil
+    init(way: Preferences.Way, host: String, account: String, helper: String, name: String, fallbacks: [String]? = nil, identity: String? = nil, hostKeyAlias: String? = nil) {
+        self.way = way; self.host = host; self.account = account; self.helper = helper; self.name = name
+        self.fallbacks = fallbacks; self.identity = identity; self.hostKeyAlias = hostKeyAlias
+    }
+    var address: Address {
+        if way == .mac { return .onThisMac(helper) }
+        let profile = HubProfile.edition()
+        let known = (HubNames.current.machineConfig(at: host) ?? profile.machineConfig(at: host))
+        let isConfigured = fallbacks != nil || identity != nil || hostKeyAlias != nil
+        if isConfigured {
+            return Address(host: host, account: account, helper: helper, fallbacks: fallbacks ?? [], identity: identity ?? "", hostKeyAlias: hostKeyAlias ?? "")
+        }
+        return Address(host: host, account: account, helper: helper, fallbacks: (known?.addresses ?? []).filter { HubProfile.normalHost($0) != HubProfile.normalHost(host) }, identity: known?.identity ?? "", hostKeyAlias: known?.hostKeyAlias ?? "")
+    }
+    func sameHub(as other: HubPlaceInfo) -> Bool {
+        way == other.way && HubProfile.normalHost(host) == HubProfile.normalHost(other.host) && account == other.account && helper == other.helper
+    }
 }
 struct MoveEnds: Codable, Equatable { var from: HubPlaceInfo, to: HubPlaceInfo }
 
@@ -19,8 +37,25 @@ extension AppModel {
     var isBusy: Bool { hubTask.doing != nil }
     /// Helpers before 2.0.0 know nothing of this page. They have to be brought up to date first.
     var hubIsNew: Bool { helperVersion.map { $0.compare("2.0.0", options: .numeric) != .orderedAscending } ?? false }
-    var place: HubPlaceInfo { HubPlaceInfo(way: prefs.way, host: prefs.way == .local ? prefs.localHost : prefs.way == .ssh ? prefs.sshHost : "", account: prefs.account, helper: prefs.helper, name: HubNames.machine) }
-    func use(_ h: HubPlaceInfo) { prefs.way = h.way; if h.way == .local { prefs.localHost = h.host } else if h.way == .ssh { prefs.sshHost = h.host }; if h.way != .mac { prefs.account = h.account }; prefs.helper = h.helper; reconnect() }
+    var place: HubPlaceInfo {
+        var h = HubPlaceInfo(way: prefs.way, host: prefs.way == .local ? prefs.localHost : prefs.way == .ssh ? prefs.sshHost : "", account: prefs.account, helper: prefs.helper, name: HubNames.machine)
+        if prefs.way != .mac && !prefs.profileConnection.isEmpty {
+            h.fallbacks = prefs.fallbacks; h.identity = prefs.identity; h.hostKeyAlias = prefs.hostKeyAlias
+        } else if prefs.way != .mac {
+            h.fallbacks = prefs.fallbacks.isEmpty ? nil : prefs.fallbacks
+            h.identity = prefs.identity.isEmpty ? nil : prefs.identity
+            h.hostKeyAlias = prefs.hostKeyAlias.isEmpty ? nil : prefs.hostKeyAlias
+        }
+        return h
+    }
+    func use(_ h: HubPlaceInfo) {
+        prefs.way = h.way; if h.way == .local { prefs.localHost = h.host } else if h.way == .ssh { prefs.sshHost = h.host }
+        if h.way != .mac {
+            let a = h.address
+            prefs.account = h.account; prefs.fallbacks = a.fallbacks; prefs.identity = a.identity; prefs.hostKeyAlias = a.hostKeyAlias
+        }
+        prefs.helper = h.helper; reconnect()
+    }
     static func info(here: Bool, host: String, account: String, helper: String, name: String) -> HubPlaceInfo {
         let h = host.trimmingCharacters(in: .whitespaces); return HubPlaceInfo(way: here ? .mac : h.hasSuffix(".local") ? .local : .ssh, host: here ? "" : h, account: here ? "" : account.trimmingCharacters(in: .whitespaces), helper: helper, name: name)
     }
@@ -59,6 +94,7 @@ extension AppModel {
 
     /// Puts the helper on that Mac and makes the hub there. What is already there stays as it is.
     func buildHub(at h: HubPlaceInfo, machine: String, coordinator: String) async -> Bool {
+        if access.monitoring { hubTask.problem = "This Mac is a read-only monitor."; return false }
         guard !isBusy else { return false }; hubTask = HubTask(doing: "Checking \(h.way == .mac ? "this Mac" : h.host)")
         defer { hubTask.doing = nil }
         do {
@@ -89,7 +125,7 @@ extension AppModel {
     private func mover(_ e: MoveEnds) -> HubMover { let c = connect; return HubMover(from: { c(e.from.address) }, to: { c(e.to.address) }, names: (e.from.name, e.to.name), journal: journal) }
     func askToMove() {
         let f = hubForm, n = f.moveHere ? mac : f.moveHost.split(separator: ".").first.map(String.init) ?? "", t = Self.info(here: f.moveHere, host: f.moveHost, account: f.moveAccount, helper: Address.usualHelper, name: n)
-        guard f.moveHere || !t.host.isEmpty else { hubTask.problem = "Give the name or address of the other Mac."; return }; guard t.address != place.address else { hubTask.problem = "The hub is there already."; return }
+        guard f.moveHere || !t.host.isEmpty else { hubTask.problem = "Give the name or address of the other Mac."; return }; guard !t.sameHub(as: place) else { hubTask.problem = "The hub is there already."; return }
         dialog = Dialog(title: "Move the hub to \(n)?", text: "\(HubNames.machine) is paused while everything is copied and every file is compared by SHA-256. Only then does \(n) become the hub. \(HubNames.machine) keeps a read-only copy for \(f.days) days.", ok: "Move hub") { Task { await self.moveHub(MoveEnds(from: self.place, to: t), days: f.days, carry: f.carry) } }
     }
     func moveHub(_ e: MoveEnds, days: Int, carry: Bool, helper: Bool = true) async {

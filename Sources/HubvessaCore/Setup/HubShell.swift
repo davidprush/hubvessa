@@ -23,11 +23,20 @@ public struct HubShell: Sendable {
     public func result(_ script: String, input: Data = Data(), within seconds: Double = 60) async throws -> ShellResult {
         if let problem { throw Unreachable(problem) }
         var worst: ShellResult?
+        var skipped = Set<String>()
         for w in ways {
+            let h = Address.host(of: w) ?? place
+            if skipped.contains(h) { continue }
             let r = try await Self.start(w + [isHere ? script : "/bin/sh -c " + Self.quoted(script)], input, seconds)
             // 255 is ssh's own answer for a login that did not work. Only then is the next key tried.
             guard !isHere, r.code == 255 else { return r }
-            worst = worst ?? r; let t = r.err.lowercased(); if !t.contains("permission denied"), !t.contains("too many auth") { break }
+            worst = worst ?? r; let t = r.err.lowercased()
+            if !t.contains("permission denied"), !t.contains("too many auth") {
+                // Only retry another address when ssh could not establish the connection, so a script is never run twice.
+                let beforeLogin = ["could not resolve hostname", "connection refused", "no route to host", "network is unreachable", "connection timed out", "operation timed out", "host is down"]
+                if beforeLogin.contains(where: { t.contains($0) }) { skipped.insert(h); continue }
+                break
+            }
         }
         throw Unreachable(HubLink.explain(worst?.err ?? "", place))
     }

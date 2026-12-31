@@ -17,7 +17,7 @@ extension AppModel {
     /// Marks the open conversation read when it is being looked at and holds unread messages from the other side.
     /// The badges clear at once; HubMachine is told through the same mark-read request as the button, once per conversation and message.
     func autoMarkRead() {
-        guard looking, online, loaded == "\(thread)|\(limit)", let c = current, c.unread > 0,
+        guard !access.monitoring, looking, online, loaded == "\(thread)|\(limit)", let c = current, c.unread > 0,
               let last = snap.messages.last, last.thread == thread else { return }
         let t = thread, key = "\(t)|\(last.seq)"
         guard !marking.contains(key), !markedFailed.contains(key) else { return }

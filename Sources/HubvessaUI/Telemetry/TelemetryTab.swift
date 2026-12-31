@@ -86,10 +86,29 @@ struct Fleet: View {
         HStack(spacing: 10) {
             card(HubNames.machine, "hub", t.jobs.contains { $0.state == "running" } ? ("BUILD", .warn) : ("ONLINE", .good)) { meters(t.now); Meter(name: "SWAP", value: Double(t.now.swap) / Double(Reading.cap), text: "\(String(format: "%.2f", Double(t.now.swap) / 1_073_741_824)) / 2 GB", tone: t.now.swap >= Reading.cap ? .bad : .warn) }
             card("This Mac", m.mac, ("ONLINE", .good)) { if let r = m.thisMac { meters(r) }; Note("read by this app only", .muted, size: 11).frame(height: 18) }
-            let desks = t.desks.filter { $0.caseInsensitiveCompare(m.mac) != .orderedSame }
-            ForEach(desks.prefix(3), id: \.self) { d in card(d, "", ("NOT READ", .plain)) { Para("The desk reading is not available. Reading it would need something installed there.").lineLimit(3) } }
-            if desks.isEmpty { card("Other desk Macs", "", ("NOT READ", .plain)) { Para("Desk readings are not available. Reading them would need something installed there.").lineLimit(3) } }
+            let configured = Self.otherMachines(t, thisMac: m.mac, hub: HubNames.machine)
+            if configured.count <= 3 {
+                ForEach(configured, id: \.name) { d in card(d.name, d.role, ("NOT READ", .plain)) { Para("The desk reading is not available. Reading it would need something installed there.").lineLimit(3) } }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(configured, id: \.name) { d in
+                            card(d.name, d.role, ("NOT READ", .plain)) { Para("The desk reading is not available. Reading it would need something installed there.").lineLimit(3) }.frame(minWidth: 180)
+                        }
+                    }
+                }
+            }
+            if configured.isEmpty { card("Other desk Macs", "", ("NOT READ", .plain)) { Para("Desk readings are not available. Reading them would need something installed there.").lineLimit(3) } }
         }.frame(height: 104)
+    }
+    static func otherMachines(_ t: Telemetry, thisMac: String, hub: String) -> [(name: String, role: String)] {
+        let profile = HubNames.current
+        var names = t.desks
+        for mc in profile.displayedMachines(t.machines) where !names.contains(where: { $0.caseInsensitiveCompare(mc.name) == .orderedSame }) { names.append(mc.name) }
+        return names.filter { $0.caseInsensitiveCompare(thisMac) != .orderedSame && $0.caseInsensitiveCompare(hub) != .orderedSame }.map { name in
+            let r = profile.roleText(for: name, isHub: false, machines: (profile.ownMachines != nil || profile.removedMachines != nil) ? profile.displayedMachines(t.machines) : t.machines, primaryBuilder: t.primaryBuilder, fallbackBuilder: t.fallbackBuilder)
+            return (name, r == "desk" ? "" : r)
+        }
     }
     @ViewBuilder func meters(_ r: Reading) -> some View { Meter(name: "CPU", value: r.cpu, text: "\(Int((r.cpu * 100).rounded()))%", tone: .accent); Meter(name: "MEM", value: r.memory, text: "\(Int((r.memory * 100).rounded()))%", tone: .cyan) }
     func card<C: View>(_ n: String, _ note: String, _ s: (String, Tone), @ViewBuilder _ c: () -> C) -> some View {

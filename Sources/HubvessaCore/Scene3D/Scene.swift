@@ -90,12 +90,18 @@ public enum SceneBuilder {
         if let j = jobs.first(where: { key($0.name) == k }) { return j.kind == "tests" ? .check : .build }
         return .plan
     }
-    /// The fleet: HubMachine, the desk Macs named in sources.json, and this Mac when it is not one of them.
+    /// The fleet: the hub Mac, the configured machines/desks in sources.json or profile, and this Mac when not listed.
     public static func fleet(_ i: SceneInput) -> [(name: String, role: String)] {
-        var out: [(String, String)] = [(i.host, "hub · message store · build host")]
-        for d in i.telemetry?.desks ?? [] where !out.contains(where: { $0.0.caseInsensitiveCompare(d) == .orderedSame }) { out.append((d, "desk")) }
+        let profile = HubNames.current, machines = i.telemetry?.machines ?? [], primary = i.telemetry?.primaryBuilder ?? "", fallback = i.telemetry?.fallbackBuilder ?? ""
+        let hubRole = profile.roleText(for: i.host, isHub: true, machines: (profile.ownMachines != nil || profile.removedMachines != nil) ? profile.displayedMachines(machines) : machines, primaryBuilder: primary, fallbackBuilder: fallback)
+        var out: [(String, String)] = [(i.host, hubRole)]
+        var names = i.telemetry?.desks ?? []
+        for m in profile.displayedMachines(machines) where !names.contains(where: { $0.caseInsensitiveCompare(m.name) == .orderedSame }) { names.append(m.name) }
+        for d in names where !out.contains(where: { $0.0.caseInsensitiveCompare(d) == .orderedSame }) {
+            out.append((d, profile.roleText(for: d, isHub: false, machines: (profile.ownMachines != nil || profile.removedMachines != nil) ? profile.displayedMachines(machines) : machines, primaryBuilder: primary, fallbackBuilder: fallback)))
+        }
         if !i.thisMac.isEmpty, !out.contains(where: { $0.0.caseInsensitiveCompare(i.thisMac) == .orderedSame }) { out.append((i.thisMac, "this Mac")) }
-        return Array(out.prefix(8))
+        return Array(out.prefix(12))
     }
     static func ring(_ n: Int, radius: Double, from: Double, to: Double, y: Double) -> [Point3] {
         guard n > 0 else { return [] }
@@ -105,7 +111,8 @@ public enum SceneBuilder {
     public static func build(_ i: SceneInput) -> SpaceScene {
         var s = SpaceScene()
         let fleet = fleet(i), road = i.records?.roadmaps.first, projects = road?.projects ?? [], jobs = i.telemetry?.jobs ?? [], soaks = i.telemetry?.soaks ?? []
-        s.nodes.append(SceneNode(id: "hub", name: i.host, note: "hub · build host", kind: .hub, at: Point3(0, 0, 0), radius: 1.25, tall: 0.55, role: "hub · message server · build host"))
+        let hubRole = fleet.first?.role ?? "hub · message store"
+        s.nodes.append(SceneNode(id: "hub", name: i.host, note: hubRole, kind: .hub, at: Point3(0, 0, 0), radius: 1.25, tall: 0.55, role: hubRole))
         // Desk Macs in front, projects behind, processes to the right, bots behind.
         let desks = fleet.dropFirst()
         for (k, d) in desks.enumerated() {

@@ -14,8 +14,12 @@ public struct TerminalLaunch: Equatable, Sendable {
         var c = ["-tt", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3", "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ControlMaster=no", "-o", "ControlPath=none"]
         if let port = a.port { c += ["-p", String(port)] }
         let account = a.account.trimmingCharacters(in: .whitespaces); if !account.isEmpty { c += ["-l", account] }
-        if let key { c += ["-o", "IdentitiesOnly=yes", "-i", key.path] } else { c += keys.flatMap { ["-i", $0.path] } }
-        return TerminalLaunch(path: "/usr/bin/ssh", arguments: c + ["--", a.host.trimmingCharacters(in: .whitespaces)], environment: environment)
+        let alias = a.hostKeyAlias.trimmingCharacters(in: .whitespaces); if !alias.isEmpty { c += ["-o", "HostKeyAlias=" + alias] }
+        let id = a.identity.trimmingCharacters(in: .whitespaces)
+        if !id.isEmpty { c += ["-o", "IdentitiesOnly=yes", "-i", (id as NSString).expandingTildeInPath] }
+        else if let key { c += ["-o", "IdentitiesOnly=yes", "-i", key.path] }
+        else { c += keys.flatMap { ["-i", $0.path] } }
+        return TerminalLaunch(path: "/usr/bin/ssh", arguments: c + ["--", a.hosts.first ?? a.host.trimmingCharacters(in: .whitespaces)], environment: environment)
     }
     /// What an app has, plus what a terminal adds. Nothing about Hubvessa's own folders is passed on.
     public static func environment(_ from: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {

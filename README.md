@@ -7,13 +7,13 @@ Native macOS command center and local-first messaging hub for coordinating AI bo
 ![Stack](https://img.shields.io/badge/Stack-Swift%206%20%7C%20SwiftUI-F05138)
 ![License](https://img.shields.io/github/license/davidprush/hubvessa?label=License)
 
-![Hubvessa 2.2.1 Plan Roadmap Next Priorities (Dark)](docs/screenshots/hubvessa-2.2.1-public-roadmap-next-priorities-dark.png)
+![Hubvessa 2.2.3 Fleet Telemetry (Light)](docs/screenshots/hubvessa-2.2.3-public-telemetry-light.png)
 
 ## At a Glance
 
 | Field | Value |
 | :--- | :--- |
-| **Current Release** | `v2.2.1` (build `29`, public edition) |
+| **Current Release** | `v2.2.3` (build `32`, public edition) |
 | **Platform** | macOS 15+ (Apple Silicon / `arm64`) |
 | **Stack** | Swift 6.2, SwiftUI, AppKit, AVFoundation, PDFKit, Metal, CoreText, SQLite (zero third-party packages) |
 | **CLI Helper** | `hubvessactl` (bundled in `Hubvessa.app/Contents/Helpers/hubvessactl`) |
@@ -26,6 +26,11 @@ Working with multiple AI assistants across several Macs usually means juggling b
 
 ## Features
 
+- **Start with Your Own Macs (`2.2.3`):** The public edition starts with no preset fleet. At the first start, choose **Add your own Macs** to add a hub and other Macs by name or address. Enter addresses in the order to try them, mixing Tailscale and local network addresses, choose the account for each hub, and give each Mac a role: **Hub**, **Build host**, **Desk client** or **Read-only monitor**. Change this list later in **Settings → Macs**. A read-only monitor reads the hub without changing it.
+- **Automatic Helper Updates (`2.2.3`):** On the first connection, Hubvessa updates an older hub helper that uses the same protocol and keeps the earlier helper beside it. If the update fails, **Settings → Connection** shows why and offers **Update helper**. Newer helpers are left unchanged.
+- **Clear Connection Errors (`2.2.3`):** Connection errors name each account and address tried, such as `hubuser@home-hub.local`.
+- **Fleet Connections (`2.2.2`):** Each hub can have ordered fallback addresses, an optional SSH identity file and a `HostKeyAlias`, while respecting `~/.ssh/config` by default. An edition profile can supply its default hub connection and move a saved connection from an earlier hub once, keeping a backup. Helper updates, hub moves and terminal sessions use the SSH settings of the machine they reach. Build roles are independent of which Mac hosts the hub, and Telemetry shows all configured machines. Symlinked SSH keys are detected only once, with a key named after this Mac preferred.
+
 - **Complete Plans, Roadmaps and Missed Reminders (`2.2.1`):** `Plan → Today` keeps every bullet style, numbered line and Plan subheading, `Plan → Roadmap` keeps every Next Priorities row, and reminders whose time has passed are marked **Missed**.
 - **Native Media Previews & Thumbnail Grid (`2.2.0`):** `Records → Files` previews images, animated GIFs, video (via `AVFoundation`), audio, multi-page PDFs (via `PDFKit`), and SVG source text right in the `PREVIEW` pane, with a thumbnail grid for media folders, size-limit guards (`Load preview` for large files), and a SHA-256-checked 1 GB cache—with no `WebKit` or `AVKit` dependencies.
 - **`hubvessa://` Deep Links (`2.2.0`):** Open tabs, files, folders, skills, scripts, and roadmap stages directly with `hubvessa://` URLs. Links are clickable in Markdown and messages and can be copied with **Copy Link**.
@@ -37,25 +42,27 @@ Working with multiple AI assistants across several Macs usually means juggling b
 
 ## Screenshots
 
-| Plan → Today → Plan Subheadings (Light) | Plan → Today Waiting on Strategist (Dark) |
-| :---: | :---: |
-| ![Hubvessa 2.2.1 Plan → Today → Plan Subheadings (Light)](docs/screenshots/hubvessa-2.2.1-public-today-plan-subheadings-light.png) | ![Hubvessa 2.2.1 Plan → Today Waiting on Strategist (Dark)](docs/screenshots/hubvessa-2.2.1-public-today-waiting-on-dark.png) |
+All screenshots use a synthesized demo hub and the public edition.
 
-| Plan → Roadmap Next Priorities (Light) | Plan → Today Reminders with Missed (Dark) |
+| Fleet → Telemetry (Light) | Fleet → Telemetry (Dark) |
 | :---: | :---: |
-| ![Hubvessa 2.2.1 Plan → Roadmap Next Priorities (Light)](docs/screenshots/hubvessa-2.2.1-public-roadmap-next-priorities-light.png) | ![Hubvessa 2.2.1 Plan → Today Reminders with Missed (Dark)](docs/screenshots/hubvessa-2.2.1-public-reminders-missed-dark.png) |
+| ![Hubvessa 2.2.3 Fleet → Telemetry (Light)](docs/screenshots/hubvessa-2.2.3-public-telemetry-light.png) | ![Hubvessa 2.2.3 Fleet → Telemetry (Dark)](docs/screenshots/hubvessa-2.2.3-public-telemetry-dark.png) |
 
-| Messages (Light) |
-| :---: |
-| ![Hubvessa 2.2.1 Messages (Light)](docs/screenshots/hubvessa-2.2.1-public-messages-light.png) |
+| Settings → Connection (Light) | Settings → Connection (Dark) |
+| :---: | :---: |
+| ![Hubvessa 2.2.3 Settings → Connection (Light)](docs/screenshots/hubvessa-2.2.3-public-settings-light.png) | ![Hubvessa 2.2.3 Settings → Connection (Dark)](docs/screenshots/hubvessa-2.2.3-public-settings-dark.png) |
+
+| Plan → Today (Light) | Plan → Roadmap (Dark) |
+| :---: | :---: |
+| ![Hubvessa 2.2.3 Plan → Today (Light)](docs/screenshots/hubvessa-2.2.3-public-today-light.png) | ![Hubvessa 2.2.3 Plan → Roadmap (Dark)](docs/screenshots/hubvessa-2.2.3-public-roadmap-dark.png) |
 
 ## Requirements & Installation
 
 - **Requirements:** Apple Silicon Mac (`arm64`), macOS 15.0 or later.
-- **Prebuilt Public DMG:** Download `Hubvessa-2.2.1-public-release.dmg` and `Hubvessa-2.2.1-public-release.dmg.sha256` from [GitHub Releases](https://github.com/davidprush/hubvessa/releases), verify the checksum, and drag `Hubvessa.app` into `/Applications`.
+- **Prebuilt Public DMG:** Download `Hubvessa-2.2.3-public-release.dmg` and `Hubvessa-2.2.3-public-release.dmg.sha256` from [GitHub Releases](https://github.com/davidprush/hubvessa/releases), verify the checksum, and drag `Hubvessa.app` into `/Applications`.
 
 ```zsh
-shasum -a 256 -c Hubvessa-2.2.1-public-release.dmg.sha256
+shasum -a 256 -c Hubvessa-2.2.3-public-release.dmg.sha256
 ```
 
 ## Quick Start & Usage
@@ -70,7 +77,7 @@ swift test -j 2
 
 ```text
 Test Suite 'All tests' passed ...
-Executed 388 tests, with 5 tests skipped and 0 failures (0 unexpected) ...
+Executed 428 tests, with 6 tests skipped and 0 failures (0 unexpected) ...
 ```
 
 Build the standalone public `Hubvessa.dmg` (leave `HUBVESSA_PROFILE` unset for the public edition):
@@ -92,11 +99,11 @@ Hubvessa/
 │   ├── HubvessaApp/              # Native macOS app entry point and hubvessa:// URL handler
 │   └── hubvessactl/              # Bundled CLI helper for hub setup, self-check, and scripting
 ├── Tests/HubvessaTests/          # Unit, parser, terminal, media preview, deep link, reminder, and UI suites
-├── Resources/                    # Info.plist (version 2.2.1, build 29, hubvessa:// scheme) & AppIcon.icns
+├── Resources/                    # Info.plist (version 2.2.3, build 32, hubvessa:// scheme) & AppIcon.icns
 ├── scripts/                      # build_dmg.sh (-j 2 release build cap) & verification helpers
-├── docs/screenshots/             # Curated 2.2.1 Light/Dark Retina (2800×1640) screenshots
+├── docs/screenshots/             # Curated 2.2.3 Light/Dark Retina (2800×1640) screenshots
 ├── LICENSE, NOTICE, LICENSES/    # MIT license & bundled attribution records
-├── CHANGELOG.md                  # Release history through 2.2.1 build 29
+├── CHANGELOG.md                  # Release history through 2.2.3 build 32
 ├── CONTRIBUTING.md               # Contribution & verification standards
 └── GROK_CONTEXT.md               # Machine-oriented architecture & agent context
 ```
@@ -106,6 +113,13 @@ Hubvessa/
 - **Appearance:** `Settings → Appearance` (`System` default follows macOS Light/Dark; `HUDdy` and `HUDdy Slate` are optional).
 - **Hub & Bots:** `Settings → Hub & Bots` configures local vs remote hub paths, scoped MCP loopback access, and optional SSH access (off by default on new hubs).
 - **Deep Links & Scripts:** `hubvessa://` links open directly inside the running window; **Send to Terminal** stages scripts or code cards into the bottom Terminal Drawer without auto-running them.
+
+## Release Checklist
+
+- [ ] Before handing over an installer or an install block, run the read-only desk-key preflight against the chosen hub account: `scripts/preflight_desk_keys.zsh /path/to/private/profile.json`. The private configuration lists each desk's public key in `deskKeys`. The script checks those keys against the hub account's `~/.ssh/authorized_keys`, writes nothing, and names any missing desk. Do not continue until every key is present.
+- [ ] Run the full test suite for the public and personal editions with `-j 2`. Run app and helper self-checks.
+- [ ] Public-agnostic check: run `env -u HUBVESSA_PROFILE HUBVESSA_PUBLIC_APP=/path/to/Hubvessa.app swift test -j 2 --filter PublicAgnostic223Tests`. It starts with an empty configuration in a temporary home as another user, checks the first-run window, every Settings page, defaults, both executables and every plist and resource, and adds two Macs with roles and address fallback. Do not publish unless it passes without skipping.
+- [ ] Publish only the public edition, uploaded as `Hubvessa-2.2.3-public-release.dmg` with its `.sha256` file.
 
 ## Contributing
 

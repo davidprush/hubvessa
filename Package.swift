@@ -16,6 +16,6 @@ let package = Package(
         .executableTarget(name: "HubvessaApp", dependencies: ["HubvessaCore", "HubvessaUI"]),
         // The helper that keeps the messages on HubMachine.
         .executableTarget(name: "hubvessactl", dependencies: ["HubvessaCore"]),
-        .testTarget(name: "HubvessaTests", dependencies: ["HubvessaCore", "HubvessaUI", "hubvessactl"]),
+        .testTarget(name: "HubvessaTests", dependencies: ["HubvessaCore", "HubvessaUI", "HubvessaApp", "hubvessactl"]),
     ]
 )

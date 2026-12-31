@@ -12,7 +12,7 @@ public enum Roles {
         Role("CHIEF", "The only bot you talk to. Routes, never builds.", HubNames.bot, "You talk to \(HubNames.bot). It routes work to the right builder and does not build the apps itself."),
         Role("OPS", "The manager: board, standup, playbook.", "\(HubNames.bot), with the roadmap and daily plan", "The roadmap is the board, the daily checklist is the standup, and the shared skills and templates are the playbook. No separate OPS bot exists today."),
         Role("CHECKER", "Proof before \"done\".", "Independent check on \(HubNames.machine)", "A build is checked independently on \(HubNames.machine) before it goes to you for a desk soak. A pass needs evidence, not a claim."),
-        Role("SPECIALIST", "One domain, its own memory. Does the work.", "One fresh builder bot per app", "Each app gets its own dedicated builder, such as the Nuzeva, OpsDeck, HiveDeck or Hubvessa builder. Builders stay on their own app."),
+        Role("SPECIALIST", "One domain, its own memory. Does the work.", "One fresh builder bot per app", "Each app gets its own dedicated builder, such as the builder for one notes app or one calendar app. Builders stay on their own app."),
         Role("MISC", "Side questions and one-off requests. Keeps the specialists clean.", HubNames.bot, "Side questions and one-off requests go to \(HubNames.bot), so builders are not pulled off their app."),
     ]
     /// How a request moves through the roles.

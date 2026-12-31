@@ -45,7 +45,10 @@ public final class HubLink: Hub, @unchecked Sendable {
         deinit { stop(); try? FileManager.default.removeItem(at: errors) }
     }
 
-    public convenience init(_ a: Address, keys: [URL] = ThisMac.keys(), extra: [String] = []) { self.init(commands: a.commands(keys: keys, extra: extra), place: a.here ? "this Mac" : a.host, login: (a.account.isEmpty ? "" : a.account + "@") + a.host, problem: a.problem) }
+    public convenience init(_ a: Address, keys: [URL] = ThisMac.keys(), extra: [String] = []) {
+        let first = a.hosts.first ?? a.host
+        self.init(commands: a.commands(keys: keys, extra: extra), place: a.here ? "this Mac" : first, login: (a.account.isEmpty ? "" : a.account + "@") + first, problem: a.problem)
+    }
     public init(commands: [[String]], place: String, login: String? = nil, problem: String? = nil, patience: Double = 25) { self.commands = commands; self.place = place; self.login = login ?? place; self.problem = problem; self.patience = patience }
     deinit { live?.stop() }
     public func close() { queue.async { self.live?.stop(); self.live = nil } }
@@ -60,7 +63,18 @@ public final class HubLink: Hub, @unchecked Sendable {
         do { let r = try exchange(l, q); if let e = r.error { throw HubError(e) }; return r }
         catch let e as Unreachable { l.stop(); live = nil; throw e }
     }
-    private func exchange(_ l: Live, _ q: Request, patience: Double? = nil) throws -> Reply {
+    private func targetPlace(_ cmd: [String]) -> String { Address.host(of: cmd) ?? place }
+    private func targetLogin(_ cmd: [String]) -> String {
+        guard let h = Address.host(of: cmd) else { return login }
+        if let i = cmd.firstIndex(of: "-l"), i + 1 < cmd.count { return cmd[i + 1] + "@" + h }
+        return NSUserName() + "@" + h
+    }
+    /// The account and host a connection error names, such as hubuser@hub.local.
+    static func tried(_ login: String, _ place: String) -> String {
+        login.contains("@") ? login : (login.isEmpty ? place : login + "@" + place)
+    }
+    private func exchange(_ l: Live, _ q: Request, patience: Double? = nil, place overridePlace: String? = nil, login overrideLogin: String? = nil) throws -> Reply {
+        let p = overridePlace ?? place, lg = overrideLogin ?? login
         let fired = Flag(), alarm = DispatchWorkItem { fired.set(); l.process.terminate() }
         watch.asyncAfter(deadline: .now() + (patience ?? self.patience), execute: alarm); defer { alarm.cancel() }
         do {
@@ -69,33 +83,48 @@ public final class HubLink: Hub, @unchecked Sendable {
             for _ in 0..<200 { guard let b = try l.lines.next() else { break }; if b.first == UInt8(ascii: "{"), let r = try? JSONDecoder().decode(Reply.self, from: b) { return r } }
         } catch is HubError {}
         l.stop()
-        throw Unreachable(fired.on ? "\(HubNames.machine) did not answer in time at \(place)." : Self.explain(l.said(), place, login: login))
+        throw Unreachable(fired.on ? "\(HubNames.machine) did not answer in time at \(Self.tried(lg, p))." : Self.explain(l.said(), p, login: lg))
     }
     private func connect() throws -> Live {
-        var worst: Unreachable?
+        var worst: Unreachable?, skippedHosts = Set<String>(), triedHosts: [String] = []
         for i in (good.map { [$0] } ?? []) + commands.indices.filter({ $0 != good }) {
+            let cmd = commands[i], h = targetPlace(cmd), lg = targetLogin(cmd)
+            if skippedHosts.contains(h) { continue }
+            if !triedHosts.contains(h) { triedHosts.append(h) }
             do {
-                let l = try Live(commands[i]), r = try exchange(l, Request(.hello), patience: min(patience, 10))
-                guard r.app == Reply.name else { l.stop(); worst = worst ?? Unreachable("\(place) answered, but not as Hubvessa's message store."); continue }
+                let l = try Live(cmd), r = try exchange(l, Request(.hello), patience: min(patience, 10), place: h, login: lg)
+                guard r.app == Reply.name else { l.stop(); worst = worst ?? Unreachable("\(h) answered, but not as Hubvessa's message store."); continue }
                 guard r.protocolVersion == Reply.version else { l.stop(); throw Unreachable("\(HubNames.machine)'s hubvessactl is a different version. Update it from this app.") }
                 good = i; return l
             } catch let e as Unreachable {
-                // Another key can only help when the login or the command was turned down.
-                if e.text.contains("can't be found") || e.text.contains("is not answering") || e.text.contains("identity") || e.text.contains("different version") { throw e }
+                if e.text.contains("different version") { throw e }
+                // Another key can only help when the login or the command was turned down; skip remaining keys for this host and try the next fallback address.
+                if e.text.contains("can't be found") || e.text.contains("is not answering") || e.text.contains("identity") {
+                    skippedHosts.insert(h)
+                    if worst == nil { worst = e }
+                    continue
+                }
                 if worst == nil || e.text.contains("message store is not set up") { worst = e }
             }
+        }
+        if triedHosts.count > 1, let w = worst {
+            let named = triedHosts.map { h -> String in
+                if let cmd = commands.first(where: { targetPlace($0) == h }) { return targetLogin(cmd) }
+                return h
+            }
+            throw Unreachable("Tried \(named.joined(separator: ", ")). \(w.text)")
         }
         throw worst ?? Unreachable("\(HubNames.machine) can't be reached.")
     }
     /// Turns what ssh printed into what happened and what to do.
     static func explain(_ s: String, _ place: String, login: String? = nil) -> String {
-        let t = s.lowercased()
-        if t.contains("could not resolve") { return "\(HubNames.machine) can't be found at \(place). Check the address in Settings, and that this Mac is on the same network." }
-        if t.contains("identification has changed") { return "The identity of \(place) has changed since this Mac last connected. Nothing was sent. Check that it is really \(HubNames.machine) before connecting again." }
-        if t.contains("host key verification failed") || t.contains("host key is known") { return "This Mac has not confirmed the identity of \(place) yet. In Terminal, run ssh \(login ?? place) once, check the fingerprint, and answer yes." }
-        if t.contains("permission denied") || t.contains("too many authentication") { return "\(place) did not accept this Mac's SSH key. Check the account in Settings, and that this Mac's public key is allowed there." }
-        if t.contains("refused") || t.contains("timed out") || t.contains("no route") || t.contains("unreachable") || t.contains("is down") || t.contains("not permitted") { return "\(HubNames.machine) is not answering at \(place). Check that it is on, that Remote Login is on there, and that Hubvessa is allowed under Privacy & Security, Local Network." }
-        if t.contains("no such file") || t.contains("not found") { return "\(place) was reached, but the message store is not set up there. Put hubvessactl where Settings says it is." }
+        let t = s.lowercased(), who = tried(login ?? place, place)
+        if t.contains("could not resolve") { return "\(HubNames.machine) can't be found at \(who). Check the address in Settings, that this Mac is on the same network or Tailscale, and that VPN LAN access (such as ProtonVPN) is enabled." }
+        if t.contains("identification has changed") { return "The identity of \(who) has changed since this Mac last connected. Nothing was sent. Check that it is really \(HubNames.machine) before connecting again." }
+        if t.contains("host key verification failed") || t.contains("host key is known") { return "This Mac has not confirmed the identity of \(who) yet. In Terminal, run ssh \(who) once, check the fingerprint, and answer yes." }
+        if t.contains("permission denied") || t.contains("too many authentication") { return "\(who) did not accept this Mac's SSH key. Check the account in Settings, and that this Mac's public key is allowed there." }
+        if t.contains("refused") || t.contains("timed out") || t.contains("no route") || t.contains("unreachable") || t.contains("is down") || t.contains("not permitted") { return "\(HubNames.machine) is not answering at \(who). Check that it is on, that Remote Login is on there, that Tailscale or VPN LAN access (such as ProtonVPN) allows the route, and that Hubvessa is allowed under Privacy & Security, Local Network." }
+        if t.contains("no such file") || t.contains("not found") { return "\(who) was reached, but the message store is not set up there. Put hubvessactl where Settings says it is." }
         if let l = s.split(whereSeparator: \.isNewline).last(where: { $0.hasPrefix("hubvessactl:") }) { return "\(HubNames.machine)'s message store reported: \(l.dropFirst(13))" }
         return "The connection to \(HubNames.machine) closed."
     }

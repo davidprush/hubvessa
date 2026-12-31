@@ -47,7 +47,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
 struct HubvessaApp: App {
     @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
     @StateObject private var model: AppModel
-    init() { let m = AppModel(files: .standard(), announce: Notifier.announce); Delegate.model = m; _model = StateObject(wrappedValue: m) }
+    init() { let m = AppModel(files: .standard(), announce: Notifier.announce, profile: HubProfile.edition()); Delegate.model = m; _model = StateObject(wrappedValue: m) }
     var body: some Scene {
         Window("Hubvessa", id: "main") { DeepLinkHost(model) }
             .handlesExternalEvents(matching: ["*"])
@@ -55,4 +55,5 @@ struct HubvessaApp: App {
     }
 }
 if CommandLine.arguments.contains("--self-check") { Task.detached { let s = await AppCheck.run(); print(SelfCheck.report(s)); exit(s.allSatisfy(\.ok) ? 0 : 1) }; dispatchMain() }
+if CommandLine.arguments.contains("--first-run-check") { Task { @MainActor in exit(await FirstRunCheck.run()) }; RunLoop.main.run() }
 HubvessaApp.main()

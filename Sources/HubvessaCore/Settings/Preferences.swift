@@ -9,6 +9,9 @@ public struct Preferences: Codable, Equatable, Sendable {
     public var look = Look.system, way = Way.local
     /// The Mac picked on the local network, and the name or ssh alias used elsewhere.
     public var localHost = "", sshHost = "", account = "", helper = Address.usualHelper
+    public var fallbacks: [String] = [], identity = "", hostKeyAlias = ""
+    /// The profile whose default connection was applied. Later choices in Settings are kept.
+    public var profileConnection = ""
     public var notify = true, downloads = "", name = ""
     /// Where the library is exported to, which parts, and whether a ZIP is made too.
     public var library = "", libraryParts = LibraryPart.allCases, libraryZip = false
@@ -18,11 +21,39 @@ public struct Preferences: Codable, Equatable, Sendable {
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self), n = Preferences()
         func get<T: Decodable>(_ k: CodingKeys, _ v: T) -> T { (try? c.decodeIfPresent(T.self, forKey: k)) ?? v }
-        look = get(.look, n.look); way = get(.way, n.way); localHost = get(.localHost, ""); sshHost = get(.sshHost, ""); account = get(.account, ""); helper = get(.helper, n.helper); notify = get(.notify, true); downloads = get(.downloads, ""); name = get(.name, "")
+        look = get(.look, n.look); way = get(.way, n.way); localHost = get(.localHost, ""); sshHost = get(.sshHost, ""); account = get(.account, ""); helper = get(.helper, n.helper); fallbacks = get(.fallbacks, []); identity = get(.identity, ""); hostKeyAlias = get(.hostKeyAlias, ""); profileConnection = get(.profileConnection, ""); notify = get(.notify, true); downloads = get(.downloads, ""); name = get(.name, "")
         library = get(.library, ""); libraryParts = get(.libraryParts, n.libraryParts); libraryZip = get(.libraryZip, false)
         drawerHeight = get(.drawerHeight, 280)
     }
-    public var address: Address { way == .mac ? .onThisMac(helper) : Address(host: way == .local ? localHost : sshHost, account: account, helper: helper) }
+    public var address: Address { way == .mac ? .onThisMac(helper) : Address(host: way == .local ? localHost : sshHost, account: account, helper: helper, fallbacks: fallbacks, identity: identity, hostKeyAlias: hostKeyAlias) }
+    public func applying(_ profile: HubProfile, thisMac: String = ThisMac.name) -> Preferences {
+        guard let target = profile.hubConnection, profileConnection != profile.machine else { return self }
+        var p = self
+        p.profileConnection = profile.machine
+        let saved = HubProfile.normalHost(way == .local ? localHost : way == .ssh ? sshHost : "")
+        let current = way != .mac && !saved.isEmpty && target.hosts.contains(where: { HubProfile.normalHost($0) == saved })
+        let previous = way == .mac
+            ? profile.previousHubs.contains(where: { HubProfile.normalHost($0) == HubProfile.normalHost(thisMac) })
+            : !saved.isEmpty && profile.previousHubAddresses.contains(where: { HubProfile.normalHost($0) == saved })
+        let empty = way != .mac && saved.isEmpty
+        if current {
+            let h = way == .local ? localHost : sshHost
+            if p.fallbacks.isEmpty { p.fallbacks = target.hosts.filter { HubProfile.normalHost($0) != HubProfile.normalHost(h) } }
+            if p.account.isEmpty { p.account = target.account }
+            if p.identity.isEmpty { p.identity = target.identity }
+            if p.hostKeyAlias.isEmpty { p.hostKeyAlias = target.hostKeyAlias }
+        } else if previous || empty {
+            p.way = target.host.lowercased().hasSuffix(".local") ? .local : .ssh
+            p.localHost = p.way == .local ? target.host : ""
+            p.sshHost = p.way == .ssh ? target.host : ""
+            p.fallbacks = target.fallbacks
+            p.account = target.account
+            p.identity = target.identity
+            p.hostKeyAlias = target.hostKeyAlias
+            p.helper = Address.usualHelper
+        }
+        return p
+    }
     public var folder: URL { downloads.isEmpty ? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Downloads/Hubvessa") : URL(fileURLWithPath: downloads) }
     public var libraryFolder: URL { library.isEmpty ? LibraryOrder.usual : URL(fileURLWithPath: library) }
 }

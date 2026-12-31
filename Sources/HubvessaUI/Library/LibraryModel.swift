@@ -7,7 +7,7 @@ enum LibraryWork: Equatable { case idle, running(LibraryProgress), checking }
 
 extension AppModel {
     static let librarySection = "Export & Library"
-    static let sections = ["Appearance", "Connection", "Messages", "Downloads", librarySection, hubSection]
+    static let sections = ["Appearance", "Connection", machinesSection, "Messages", "Downloads", librarySection, hubSection]
     var exporting: Bool { libraryWork != .idle }
     var libraryParts: Set<LibraryPart> { Set(prefs.libraryParts) }
     func togglePart(_ p: LibraryPart) { let s = libraryParts.symmetricDifference([p]); prefs.libraryParts = LibraryPart.allCases.filter(s.contains); savePrefs() }

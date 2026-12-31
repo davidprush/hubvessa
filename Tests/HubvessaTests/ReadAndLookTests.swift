@@ -171,17 +171,36 @@ extension WindowTests {
         let names = ["a.png", "b.JPG", "c.jpeg", "d.heic", "e.webp", "f.gif", "g.tiff", "h.pdf", "i.zsh", "png"].map { Attachment(id: "1", name: $0, size: 1, sha256: "") }; XCTAssertEqual(names.map(\.isPicture), [true, true, true, true, true, true, true, false, false, false])
     }
     func testSmallCopiesAreSmallBoundedAndFetchedOnce() async throws {
-        let m = try await rich(plan: false), pics = m.threadFiles.filter(\.isPicture); XCTAssertEqual(pics.count, 5); XCTAssertEqual(m.shelf.cache.totalCostLimit, 32 * 1024 * 1024)
-        for a in pics { let p = try await m.shelf.small(a); XCTAssertEqual(max(p.image.width, p.image.height), 480, a.name); XCTAssertLessThan(p.cost, 700_000); XCTAssertNotNil(m.shelf.held(a)) }
-        let f = try await m.shelf.file(pics[0]); XCTAssertEqual(try Checksum.of(file: f), pics[0].sha256); XCTAssertTrue(f.path.hasPrefix(folder.path)); XCTAssertTrue(f.path.contains(pics[0].sha256))
-        link.on = false; m.shelf.cache.removeAllObjects(); _ = try await m.shelf.small(pics[0]) // nothing is asked of HubMachine again
-        let again = ImageShelf(m.files.pictures) { self.link }; _ = try await again.small(pics[1]); let whole = try await again.full(pics[1]); XCTAssertEqual(whole.image.width, 1440)
+        let m = try await rich(plan: false), pics = m.threadFiles.filter(\.isPicture); XCTAssertEqual(pics.count, 5); XCTAssertEqual(m.shelf.cache.totalCostLimit, 32 * 1024 * 1024); XCTAssertEqual(m.shelf.cache.countLimit, 0)
+        let counter = PictureFetchCounter(self.link)
+        let first = ImageShelf(m.files.pictures, cache: PictureCache(deterministic: true)) { counter }
+        for a in pics {
+            let p = try await first.small(a); XCTAssertEqual(max(p.image.width, p.image.height), 480, a.name); XCTAssertLessThan(p.cost, 700_000)
+            XCTAssertTrue(first.held(a) === p)
+            let cached = try await first.small(a); XCTAssertTrue(cached === p)
+        }
+        XCTAssertEqual(counter.ids, pics.map(\.id)) // each original was fetched once
+        let f = try await first.file(pics[0]); XCTAssertEqual(try Checksum.of(file: f), pics[0].sha256); XCTAssertTrue(f.path.hasPrefix(folder.path)); XCTAssertTrue(f.path.contains(pics[0].sha256))
+        link.on = false; first.cache.removeAllObjects() // as when the system drops cached pictures under memory pressure
+        for a in pics {
+            let recovered = try await first.small(a); XCTAssertEqual(max(recovered.image.width, recovered.image.height), 480, a.name)
+            let original = try await first.file(a); XCTAssertEqual(try Checksum.of(file: original), a.sha256)
+        }
+        XCTAssertEqual(counter.ids, pics.map(\.id))
+        let again = ImageShelf(m.files.pictures, cache: PictureCache(deterministic: true)) { counter }; _ = try await again.small(pics[1]); let whole = try await again.full(pics[1]); XCTAssertEqual(whole.image.width, 1440)
         do { _ = try await again.small(Attachment(id: "gone", name: "x.png", size: 9, sha256: "ab")); XCTFail() } catch {}
         link.on = true; do { _ = try await again.small(Attachment(id: pics[0].id, name: "x.png", size: pics[0].size, sha256: String(repeating: "0", count: 64))); XCTFail("a wrong SHA-256 must not be shown") } catch { XCTAssertTrue(error.localizedDescription.contains("SHA-256")) }
         // Two views asking together share one download, and the memory limit holds.
         for f in try FileManager.default.contentsOfDirectory(at: m.files.pictures, includingPropertiesForKeys: nil) { try FileManager.default.removeItem(at: f) }
-        let shelf = again; shelf.cache.removeAllObjects(); async let x = shelf.small(pics[2]); async let y = shelf.small(pics[2]); let (p, q) = try await (x, y); XCTAssertEqual(p.size, q.size)
-        shelf.cache.totalCostLimit = 1_300_000; for a in pics { _ = try await shelf.small(a) }; XCTAssertLessThanOrEqual(pics.filter { shelf.held($0) != nil }.count, 2)
+        let shelf = again; shelf.cache.removeAllObjects()
+        let before = counter.ids.count
+        async let x = shelf.small(pics[2]); async let y = shelf.small(pics[2]); let (p, q) = try await (x, y); XCTAssertEqual(p.size, q.size)
+        XCTAssertEqual(Array(counter.ids.dropFirst(before)), [pics[2].id])
+        shelf.cache.removeAllObjects()
+        shelf.cache.totalCostLimit = 1_300_000; for a in pics { _ = try await shelf.small(a) }
+        let held = pics.compactMap { shelf.held($0) }
+        XCTAssertFalse(held.isEmpty); XCTAssertLessThanOrEqual(held.count, 2); XCTAssertLessThanOrEqual(held.reduce(0) { $0 + $1.cost }, 1_300_000)
+        XCTAssertNotNil(shelf.held(pics[4]))
         XCTAssertEqual(ImageShelf.key(Attachment(id: "../../x/", name: "a", size: 1, sha256: "../b")), "x-b")
     }
     func testTheDiskCopyIsBounded() async throws {
@@ -239,5 +258,18 @@ extension WindowTests {
             m.setLook(look); m.tab = t; await m.lookAtHub(now: true); let (win, v) = try await opened(m, Self.sizes[0].1); defer { win.orderOut(nil); win.contentView = nil }
             let r = bitmap(v); XCTAssertEqual(squares(r, m.palette), []); try keep(r, "\(t.rawValue)-\(theme)")
         } }
+    }
+}
+
+private final class PictureFetchCounter: Hub, @unchecked Sendable {
+    let inner: Switch
+    private let lock = NSLock()
+    private var fetched: [String] = []
+    init(_ inner: Switch) { self.inner = inner }
+    var ids: [String] { lock.withLock { fetched } }
+    func call(_ q: Request) async throws -> Reply {
+        let r = try await inner.call(q)
+        if q.op == .get, q.offset == 0, let id = q.id { lock.withLock { fetched.append(id) } }
+        return r
     }
 }

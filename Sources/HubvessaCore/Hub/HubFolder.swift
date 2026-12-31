@@ -21,11 +21,15 @@ public struct FileHits: Codable, Equatable, Sendable { public var hits: [FileHit
 public struct Sources: Codable, Equatable, Sendable {
     public struct Folder: Codable, Equatable, Sendable { public var name, path: String }
     public var folders: [Folder] = [], jobs: String?, soaks: [String] = [], desks: [String] = []
+    public var machines: [MachineConfig] = [], primaryBuilder = "", fallbackBuilder = ""
     public init() {}
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         folders = (try? c.decodeIfPresent([Folder].self, forKey: .folders)) ?? []; jobs = (try? c.decodeIfPresent(String.self, forKey: .jobs)) ?? nil
         soaks = (try? c.decodeIfPresent([String].self, forKey: .soaks)) ?? []; desks = (try? c.decodeIfPresent([String].self, forKey: .desks)) ?? []
+        machines = (try? c.decodeIfPresent([MachineConfig].self, forKey: .machines)) ?? []
+        primaryBuilder = (try? c.decodeIfPresent(String.self, forKey: .primaryBuilder)) ?? ""
+        fallbackBuilder = (try? c.decodeIfPresent(String.self, forKey: .fallbackBuilder)) ?? ""
     }
     static func url(_ p: String) -> URL { URL(fileURLWithPath: (p as NSString).expandingTildeInPath) }
 }

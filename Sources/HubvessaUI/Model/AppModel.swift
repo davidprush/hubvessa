@@ -141,6 +141,13 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     @Published var stage4 = false
     /// What the hub's helper said it is. Nil for one before 2.0.0, or before the first answer.
     @Published var helperVersion: String?
+    /// Set when the hub's helper is older than this app's and could not be updated. Settings shows it with an Update helper button.
+    @Published var helperNotice: String?
+    /// Tests replace the update. Nil uses the helper that comes with the app.
+    var helperUpdater: (@MainActor () async throws -> String)?
+    var helperUpdateBusy = false
+    var helperUpdateAttempted = false
+    /// Set when the hub's helper is older than this app's and could not be updated. Settings shows it with an Update helper button.
     // 2.0.0: the hub itself, its bots and its projects.
     @Published var roster: Roster?
     @Published var hubPart = HubPart.hub
@@ -160,7 +167,16 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     private(set) lazy var shelf = ImageShelf(files.pictures) { [unowned self] in hub }
     let files: LocalFiles, mac: String, announce: @MainActor (Message, String) -> Void
     let connect: @Sendable (Address) -> any Hub
-    var hub: any Hub
+    var hub: any Hub {
+        didSet {
+            if !initializingHub, machineSetup.configured, !(hub is MonitoredHub) {
+                hub = MonitoredHub(hub, access: access)
+            }
+        }
+    }
+    var initializingHub = true
+    let access = MachineAccess()
+    @Published var machineSetup = MachineSetup()
     /// The Terminal Drawer's shells. Nothing starts before the drawer is opened.
     private(set) lazy var desk = TerminalDesk(files: files) { [unowned self] in try terminalLaunch($0) }
     /// 1.0.1: whether the person can see the window, and the mark-read requests on their way or refused, by conversation and message.
@@ -172,12 +188,40 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
     /// Which conversation and how many messages `snap` holds.
     var loaded = ""
 
-    public init(files: LocalFiles, mac: String = ThisMac.name, connect: @escaping @Sendable (Address) -> any Hub = { HubLink($0) }, announce: @escaping @MainActor (Message, String) -> Void = { _, _ in }) {
+    public init(files: LocalFiles, mac: String = ThisMac.name, connect: @escaping @Sendable (Address) -> any Hub = { HubLink($0) }, announce: @escaping @MainActor (Message, String) -> Void = { _, _ in }, profile: HubProfile? = nil) {
         self.files = files; self.mac = mac; self.connect = connect; self.announce = announce
-        let p = files.load("settings.json", Preferences())
+        let loadedPreferences = files.load("settings.json", Preferences())
+        let p = profile.map { loadedPreferences.applying($0, thisMac: mac) } ?? loadedPreferences
+        if p != loadedPreferences {
+            let saved = files.folder.appending(path: "settings.json")
+            if FileManager.default.fileExists(atPath: saved.path) {
+                do {
+                    _ = try JSONDecoder().decode(Preferences.self, from: Data(contentsOf: saved))
+                    let backup = files.folder.appending(path: "settings-before-2.2.2-connection.json")
+                    if !FileManager.default.fileExists(atPath: backup.path) { try FileManager.default.copyItem(at: saved, to: backup) }
+                    try files.save("settings.json", p)
+                } catch { NSLog("Hubvessa: connection settings were not saved: %@", error.localizedDescription) }
+            }
+        }
         prefs = p
+        machineSetup = files.load(MachineSetup.file, MachineSetup())
         drawerHeight = CGFloat(max(160, min(520, p.drawerHeight)))
         drafts = files.load("drafts.json", Drafts()); outbox = Self.keptOutbox(files); libraryLast = files.load("library.json", nil); saved = files.load("downloads.json", []); hub = connect(p.address)
+        access.monitoring = machineSetup.monitorsOnly(mac: mac)
+        if machineSetup.configured {
+            hub = MonitoredHub(hub, access: access)
+            var n = HubNames.current
+            if let active = machineSetup.machine(machineSetup.activeHub), active.role == MachineRole.hub.rawValue {
+                let expected = machineSetup.address(of: active, helper: p.helper)
+                if expected == p.address {
+                    n.machine = active.name; n.role = active.role
+                    n.addresses = expected.here ? [] : expected.hosts
+                    n.account = expected.account; n.identity = expected.identity; n.hostKeyAlias = expected.hostKeyAlias
+                }
+            }
+            HubNames.current = machineSetup.apply(to: n)
+        }
+        initializingHub = false
     }
     var palette: Palette { .of(prefs.look, macIsDark: dark) }
     var themeName: String { prefs.look == .system ? "System · macOS \(dark ? "dark" : "light")" : palette.name }
@@ -215,7 +259,7 @@ struct Dialog { var title: String, text: String, ok: String, bad = false, single
             while !Task.isCancelled { await self?.refresh(); await self?.lookAtHub(); try? await Task.sleep(for: .seconds(self?.online == true ? 4 : 15)) }
         }
     }
-    public func finish() { media.stop(); recordsTask?.cancel(); recordsTask = nil; loop?.cancel(); desk.close(); saveDrafts(); (hub as? HubLink)?.close() }
+    public func finish() { media.stop(); recordsTask?.cancel(); recordsTask = nil; loop?.cancel(); desk.close(); saveDrafts(); hubLink?.close() }
 }
 
 extension AppModel {

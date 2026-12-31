@@ -157,7 +157,7 @@ struct GraphDetails: View {
         let project = n?.kind == .project ? n?.ref : nil
         Panel("SELECTED · \(n?.name.uppercased() ?? "NOTHING")", n.map { $0.id == "hub" ? "machine · hub" : $0.kind.one } ?? "") {
             if let n {
-                Pair("Role", n.id == "hub" ? "hub · message server · build host" : n.note.isEmpty ? n.kind.one : n.note)
+                Pair("Role", n.note.isEmpty ? (n.id == "hub" ? "hub · message store" : n.kind.one) : n.note)
                 Pair("Links", "\(links.count)")
                 if n.id == "hub", let t = m.telemetry { Pair("Swap", String(format: "%.2f / %.0f GB", Double(t.now.swap) / 1_073_741_824, max(2, Double(t.now.swapTotal) / 1_073_741_824))) }
                 Pair("Models", "none, by rule")

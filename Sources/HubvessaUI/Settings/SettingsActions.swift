@@ -6,8 +6,8 @@ import HubvessaCore
 extension AppModel {
     /// Uses the address as it now stands, dropping the old connection first.
     func reconnect() {
-        savePrefs(); round += 1; (hub as? HubLink)?.close(); hub = connect(prefs.address)
-        link = .looking; snap = Snapshot(); loaded = ""; seen = nil; found = nil; forgetHub()
+        savePrefs(); round += 1; hubLink?.close(); hub = connect(prefs.address)
+        link = .looking; snap = Snapshot(); loaded = ""; seen = nil; found = nil; helperUpdateAttempted = false; helperNotice = nil; forgetHub()
         Task { await refresh(); await lookAtHub() }
     }
     func setWay(_ w: Preferences.Way) { guard w != prefs.way else { return }; prefs.way = w; reconnect() }
